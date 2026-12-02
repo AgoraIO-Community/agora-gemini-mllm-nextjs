@@ -3,8 +3,7 @@
 // checks these IDs against `GeminiLiveModels` from the SDK, and
 // `pnpm run verify:api` asserts that they stay in sync.
 //
-// This recipe is conversational only. Live translation has its own quickstart:
-// https://github.com/AgoraIO-Community/agora-gemini-4-live-translate-nextjs
+// This recipe is conversational only.
 
 export const GEMINI_4_LIVE_MODEL = 'gemini-4-live' as const;
 

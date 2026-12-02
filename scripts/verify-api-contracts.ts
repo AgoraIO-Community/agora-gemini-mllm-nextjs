@@ -126,8 +126,8 @@ async function verifyInviteAgentValidation() {
     { model: 'unknown' },
     { model: 'models/gemini-3.8-live' },
     { model: 'models/gemini-3.8-live-extended-thinking' },
-    // Live translation is a separate quickstart; this demo rejects the translate model.
-    { model: 'gemini-4-live-translate' },
+    // Any model other than gemini-4-live is rejected.
+    { model: 'not-a-real-model' },
     ...['', 'none', 'minimal', 'HIGH', 'max', 1, true, null].map((level) => ({ model: 'gemini-4-live', thinking_level: level })),
     ...['', 'none', 'minimal', 'HIGH', 'max', 1, true, null].map((level) => ({ thinking_level: level })),
   ]) {

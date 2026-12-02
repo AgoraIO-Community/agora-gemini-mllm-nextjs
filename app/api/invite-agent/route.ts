@@ -20,8 +20,7 @@ function isSupportedThinkingLevel(value: unknown): value is GeminiThinkingLevel 
 // agentUid identifies the AI in the RTC channel — must match the client default.
 const agentUid = String(DEFAULT_AGENT_UID);
 
-// This demo runs gemini-4-live only (live translation has its own quickstart:
-// agora-gemini-4-live-translate-nextjs). The model follows the GA Gemini MLLM
+// This demo runs gemini-4-live only. The model follows the GA Gemini MLLM
 // path: the SDK sends the same body as models/gemini-3.8-live
 // (advanced_features.enable_mllm, never mllm.enable, which suppresses RTM
 // message.metrics; default URL and voice, default audio scenario) and picks the endpoint

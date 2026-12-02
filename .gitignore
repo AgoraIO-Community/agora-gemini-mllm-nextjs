@@ -137,3 +137,18 @@ dist
 .pnpm-store/
 
 .DS_Store
+# Local Agora CLI project binding (written by agora init)
+.agora/
+
+# Local secrets, backups and tool state (never commit)
+.env*
+!.env.example
+!.env.local.example
+.agora/
+.pytest_cache/
+.next/
+__pycache__/
+venv/
+.venv/
+*.bak*
+!.env*.example

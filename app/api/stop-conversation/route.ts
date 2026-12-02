@@ -42,13 +42,14 @@ export async function POST(request: Request) {
       );
     }
 
-    // A stateless stop must use the same preview host and Gemini gate as start.
+    // A stateless stop must reach the same endpoint the agent was started on;
+    // the SDK's createPreviewRoute supplies the host and header for Gemini 4 Live.
     const client = new AgoraClient({
       area: Area.US,
       appId,
       appCertificate,
     });
-    const route = createPreviewRoute(client, [PreviewFeatures.GeminiLive]);
+    const route = createPreviewRoute(client, [PreviewFeatures.Gemini]);
     const token = generateConvoAIToken({
       appId,
       appCertificate,

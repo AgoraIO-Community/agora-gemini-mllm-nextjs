@@ -1,20 +1,20 @@
-# agora-gemini-mllm (Next.js) — Repo Card
+# agora-gemini-mllm-nextjs — Repo Card
 
-> Gemini 3.8 Live model comparison demo adapted from the official Agora Next.js quickstart.
+> Gemini 4 Live conversational demo (`gemini-4-live` with an optional thinking level). Live translation has its own quickstart, `agora-gemini-4-live-translate-nextjs`.
 
 ## Identity
 
 | Field | Value |
 | --- | --- |
-| Demo | `agora-gemini-mllm` (local SDK workspace) |
+| Demo | `agora-gemini-mllm-nextjs` (recipe slug `agora-gemini-mllm-nextjs`, local SDK workspace) |
 | Type | `frontend-app` |
 | Language | TypeScript, Next.js 16 App Router, React 19 |
 | Deploy Target | Local Node.js dev server, Vercel |
 | Owner | Agora Conversational AI / DevEx |
 | Recipe Role | base |
 | Recipe Version | 0.1.0 |
-| Recipe Status | stable |
-| Last Reviewed | 2026-09-15 |
+| Recipe Status | experimental |
+| Last Reviewed | 2026-12-02 |
 
 ## L1 — Summaries
 

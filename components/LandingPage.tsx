@@ -13,7 +13,7 @@ import type {
 import { ErrorBoundary } from './ErrorBoundary';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { QuickstartPreCallCard } from './QuickstartPreCallCard';
-import { DEMO_MODELS, type DemoModel, type ThinkingLevel } from './ModelChoice';
+import { GEMINI_4_LIVE_MODEL, type ThinkingLevel } from '@/lib/gemini-4-live';
 
 // Dynamically import the ConversationComponent with ssr disabled
 const ConversationComponent = dynamic(() => import('./ConversationComponent'), {
@@ -57,8 +57,8 @@ const AgoraProvider = dynamic(
 
 export default function LandingPage() {
   const [showConversation, setShowConversation] = useState(false);
-  const [model, setModel] = useState<DemoModel>(DEMO_MODELS.live);
-  const [thinkingLevel, setThinkingLevel] = useState<ThinkingLevel>('medium');
+  // undefined = model default: the route omits mllm.params.thinking_level.
+  const [thinkingLevel, setThinkingLevel] = useState<ThinkingLevel | undefined>(undefined);
 
   // Preload heavy modules on mount so they're already cached when the user
   // clicks "Try it Now" — eliminates the ~1.8s dynamic-import delay.
@@ -101,8 +101,9 @@ export default function LandingPage() {
           body: JSON.stringify({
             requester_id: responseData.uid,
             channel_name: responseData.channel,
-            model,
-            ...(model === DEMO_MODELS.extendedThinking ? { thinking_level: thinkingLevel } : {}),
+            model: GEMINI_4_LIVE_MODEL,
+            // Omitted when unset so the model uses its default thinking level.
+            ...(thinkingLevel !== undefined && { thinking_level: thinkingLevel }),
           } as ClientStartRequest),
         })
           .then(async (res) => {
@@ -228,8 +229,6 @@ export default function LandingPage() {
               isLoading={isLoading}
               error={error}
               onStartConversation={handleStartConversation}
-              model={model}
-              onModelChange={setModel}
               thinkingLevel={thinkingLevel}
               onThinkingLevelChange={setThinkingLevel}
             />

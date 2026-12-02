@@ -24,7 +24,7 @@ Failure response: `{ "error": string, "details"?: string }` with `500`.
 Body (`ClientStartRequest`):
 
 ```json
-{ "requester_id": "1234", "channel_name": "ai-conversation-...", "model": "models/gemini-3.8-live-extended-thinking", "thinking_level": "high" }
+{ "requester_id": "1234", "channel_name": "ai-conversation-...", "model": "gemini-4-live", "thinking_level": "high" }
 ```
 
 Success (`AgentResponse`):
@@ -33,10 +33,10 @@ Success (`AgentResponse`):
 { "agent_id": "...", "create_ts": 1710000000, "state": "RUNNING" }
 ```
 
-`model` is `models/gemini-3.8-live` or `models/gemini-3.8-live-extended-thinking`;
-only Extended Thinking accepts `thinking_level` (`low`, `medium`, `high`, default
-`medium`). Gemini 3.8 Live sends no thinking parameter. The route sends public
-IDs directly to the preview gateway. Validation failures return `400`;
+`model` is optional and must be `gemini-4-live` (the default).
+`thinking_level` (`low`, `medium`, `high`) is optional; when omitted, no
+`thinking_level` is sent (model default). The SDK routes the model to the
+correct endpoint automatically. Validation failures return `400`;
 server failures return `500`.
 
 ### `POST /api/stop-conversation`
@@ -55,7 +55,7 @@ Optional SSE proxy path (not default runtime path). Requires `NEXT_LLM_API_KEY` 
 
 ## Event/Data Interfaces
 
-- RTM transcript/state/metrics/errors consumed through `AgoraVoiceAI` event emitter.
+- RTM transcript, state, metrics, and error events consumed through the `AgoraVoiceAI` event emitter. The request sets `enable_metrics` and `enable_error_message`; metrics arrive only because the body enables MLLM with `advanced_features.enable_mllm` and has no `mllm.enable`.
 - Raw RTM `message` event parsed as fallback for `message.error` and `message.sal_status` payloads.
 - `AGENT_METRICS` payloads displayed by `QuickstartPipelineMetrics`.
 
@@ -68,14 +68,15 @@ Required:
 
 Optional and behavior-affecting:
 
-- `NEXT_GOOGLE_API_KEY` (required for Gemini MLLM)
+- `GOOGLE_API_KEY` (required for Gemini MLLM)
 
-The greeting and agent UID are constants in the demo. The model and available
-thinking level are selected in the pre-call UI.
+The agent UID is a constant in the demo. The route sends the greeting
+(`mllm.greeting_message`) and system prompt (`mllm.params.instructions`) from `lib/agent-persona.ts`.
+The thinking level is selected in the pre-call UI.
 
 ## Test Coverage for Interfaces
 
-- `scripts/verify-api-contracts.ts` asserts token generation, input validation, env failures, and SSE framing cases.
+- `scripts/verify-api-contracts.ts` asserts token generation, input validation, env failures, SSE framing cases, and the exact `/join` key sets per thinking level, the shared greeting/prompt text (SDK-selected host and headers, no `asr`/`llm`/`tts`).
 
 ## Shared Client-Side Interfaces
 

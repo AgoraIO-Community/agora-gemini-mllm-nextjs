@@ -1,7 +1,7 @@
 {
-  "name": "agora-gemini-mllm",
+  "name": "agora-gemini-mllm-nextjs",
   "version": "0.1.0",
-  "description": "Next.js demo comparing Gemini 3.8 Live and Gemini 3.8 Live Extended Thinking",
+  "description": "Next.js voice agent demo for the Gemini 4 Live model (gemini-4-live)",
   "private": true,
   "engines": {
     "node": ">=22"
@@ -23,12 +23,12 @@
     "@radix-ui/react-dropdown-menu": "^2.1.4",
     "@radix-ui/react-slot": "^1.1.1",
     "agora-agent-client-toolkit": "2.10.0",
-    "agora-agents": "2.9.0",
+    "agora-agents": "2.16.0",
     "agora-agent-uikit": "1.1.0",
     "agora-rtc-react": "^2.5.1",
     "agora-rtc-sdk-ng": "^4.24.3",
     "agora-rtm": "^2.2.3",
-    "agora-token": "^2.0.5",
+    "agora-token": "2.0.6",
     "ai": "^6.0.107",
     "autoprefixer": "^10.4.20",
     "class-variance-authority": "^0.7.1",

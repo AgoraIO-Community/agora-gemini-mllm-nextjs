@@ -18,21 +18,22 @@ console.error = (message: unknown, error: unknown) => {
 async function main() {
   const appId = process.env.NEXT_PUBLIC_AGORA_APP_ID;
   const appCertificate = process.env.NEXT_AGORA_APP_CERTIFICATE;
-  if (!appId || !appCertificate || !process.env.NEXT_GOOGLE_API_KEY) {
+  if (!appId || !appCertificate || !process.env.GOOGLE_API_KEY) {
     throw new Error('Missing demo credentials');
   }
 
   const { POST: invite } = await import('../app/api/invite-agent/route');
   const { POST: stop } = await import('../app/api/stop-conversation/route');
   const client = new AgoraClient({ area: Area.US, appId, appCertificate });
-  const route = createPreviewRoute(client, [PreviewFeatures.GeminiLive]);
+  const route = createPreviewRoute(client, [PreviewFeatures.Gemini]);
   const token = generateConvoAIToken({
     appId, appCertificate, channelName: 'stop', uid: 0,
   });
 
-  for (const [model, thinkingLevel] of [
-    ['models/gemini-3.8-live', undefined],
-    ['models/gemini-3.8-live-extended-thinking', 'medium'],
+  // Starts real agents and incurs usage: run only when live testing is intended.
+  for (const [model, extra] of [
+    ['gemini-4-live', {}],
+    ['gemini-4-live', { thinking_level: 'high' }],
   ] as const) {
     const channel = `sdk-smoke-${Date.now()}-${process.pid}`;
     let agentId: string | undefined;
@@ -42,7 +43,7 @@ async function main() {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           requester_id: '19995678', channel_name: channel, model,
-          ...(thinkingLevel ? { thinking_level: thinkingLevel } : {}),
+          ...extra,
         }),
       }));
       if (!response.ok) throw new Error(`${model} START returned HTTP ${response.status}`);

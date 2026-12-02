@@ -53,7 +53,6 @@ Open the Local URL Next.js prints. `.env.local.example` lists every variable the
 | `NEXT_PUBLIC_AGORA_APP_ID` | yes | Agora App ID |
 | `NEXT_AGORA_APP_CERTIFICATE` | yes | Server-side only |
 | `GOOGLE_API_KEY` | yes | Server-side only |
-| `NEXT_LLM_API_KEY`, `NEXT_LLM_URL` | no | Only for the optional `/api/chat/completions` custom LLM route, which this demo does not use |
 
 With the Agora CLI, `agora init <name> --recipe agora-gemini-mllm-nextjs` writes the Agora values for you; add `GOOGLE_API_KEY` yourself.
 

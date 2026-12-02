@@ -40,7 +40,7 @@ This repo is a reusable quickstart sample for building browser voice-agent exper
 This base recipe provides a copyable browser voice-agent starter with:
 
 - browser RTC audio and RTM event transport
-- server-side token, invite, and stop routes; the optional custom LLM route is unused by this MLLM demo
+- server-side token, invite, and stop routes
 - one Gemini 4 Live MLLM provider for end-to-end voice (`gemini-4-live`); no separate STT, LLM, or TTS stage
 - pre-call thinking-level select, plus in-call, transcript, metrics (empty: metrics flags are not sent), and connection-status UI
 

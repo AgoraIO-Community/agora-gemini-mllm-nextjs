@@ -81,8 +81,8 @@ Key files:
 - [`types/conversation.ts`](../../types/conversation.ts): request and response types.
 - [`components/LandingPage.tsx`](../../components/LandingPage.tsx): pre-call bootstrap and RTM client lifecycle.
 - [`components/ConversationComponent.tsx`](../../components/ConversationComponent.tsx): in-call RTC and toolkit lifecycle.
-- [`components/ModelChoice.tsx`](../../components/ModelChoice.tsx): pre-call model picker.
-- [`components/ThinkingLevelChoice.tsx`](../../components/ThinkingLevelChoice.tsx): thinking level selector, shown only for models that support one.
+- [`components/ModelChoice.tsx`](../../components/ModelChoice.tsx): pre-call model picker (segmented radiogroup).
+- [`components/ThinkingLevelChoice.tsx`](../../components/ThinkingLevelChoice.tsx): thinking level step slider, shown only for models that support one.
 - [`components/QuickstartPipelineMetrics.tsx`](../../components/QuickstartPipelineMetrics.tsx): latency chips.
 
 ## How the agent is configured
@@ -136,7 +136,7 @@ API contract:
 - Persona and greeting: edit `AGENT_INSTRUCTIONS` and `AGENT_GREETING` in `lib/agent-persona.ts`. The expected text is pinned in `scripts/verify-api-contracts.ts`, so update it there too.
 - Default model: change `DEFAULT_MODEL` in `lib/gemini-4-live.ts`; the picker starts on it and the route uses it when `model` is omitted. Keep it equal to the first `MODEL_OPTIONS` entry, which `verify:api` checks.
 - Remove or reorder picker options: edit `MODEL_OPTIONS` in `lib/gemini-4-live.ts`. To offer a single model, leave one entry and drop `<ModelChoice>` from `components/QuickstartPreCallCard.tsx`. To add a model, extend `SUPPORTED_MODELS` and `MODEL_OPTIONS` there and `SDK_MODELS` in `app/api/invite-agent/route.ts`. Update `supportsThinkingLevel` if the new model has no thinking level.
-- Default thinking level: the selector (shown only when `supportsThinkingLevel(model)` is true) in `components/ThinkingLevelChoice.tsx` is optional, and unset means the model default. To force a level, pass `thinkingLevel` in the `GeminiLive` options in `app/api/invite-agent/route.ts`. Keep `THINKING_LEVELS` in `lib/gemini-4-live.ts` matching the SDK's `GeminiThinkingLevels`.
+- Default thinking level: the step slider (shown only when `supportsThinkingLevel(model)` is true) in `components/ThinkingLevelChoice.tsx` is optional, and unset means the model default. To force a level, pass `thinkingLevel` in the `GeminiLive` options in `app/api/invite-agent/route.ts`. Keep `THINKING_LEVELS` in `lib/gemini-4-live.ts` matching the SDK's `GeminiThinkingLevels`.
 - Voice: the SDK default is `Puck`. To change it, pass a `voice` option to `GeminiLive` in `app/api/invite-agent/route.ts` and update the voice assertion in `scripts/verify-api-contracts.ts`.
 - Region: change `Area.US` in `app/api/invite-agent/route.ts` and `app/api/stop-conversation/route.ts`.
 - Port: `pnpm dev` uses port 3000 and moves to a free port if it is taken. `pnpm start` runs `scripts/start-standalone.mjs`, which reads `PORT` or its first argument.
@@ -166,7 +166,7 @@ Success: all commands exit 0. In the browser, the agent speaks its greeting, you
 - `GOOGLE_API_KEY` is required. The invite route throws without it, and `doctor` fails.
 - Missing Agora variables make the token, invite and stop routes return `500`.
 - The invite route accepts `gemini-4-live`, `models/gemini-3.8-live` and `models/gemini-3.8-live-extended-thinking`; any other `model` returns `400`. A thinking level is rejected for `models/gemini-3.8-live`. Thinking levels other than `low`, `medium` or `high` return `400`.
-- The picker hides the thinking-level select for `models/gemini-3.8-live` and clears the level when the user switches to it. Build the request fields with `buildModelRequestFields`, because the route returns `400` for a level on plain 3.8.
+- The picker hides the thinking-level step slider for `models/gemini-3.8-live` and clears the level when the user switches to it. Build the request fields with `buildModelRequestFields`, because the route returns `400` for a level on plain 3.8.
 - Use `.withAdvancedFeatures({ enable_rtm: true })`, not `mllm.enable`. `mllm.enable` suppresses RTM `message.metrics`, so the metrics chips stay empty.
 - Metrics need `enable_metrics: true`. Errors need `enable_error_message: true`.
 - Put the persona on the `GeminiLive` provider. Agent-level `instructions` applies only to a cascading pipeline.

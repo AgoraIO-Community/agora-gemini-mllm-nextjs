@@ -47,7 +47,7 @@ export function QuickstartPreCallCard({
 
       <ModelChoice model={model} onModelChange={onModelChange} disabled={isLoading} />
 
-      {/* Plain Gemini 3.8 Live has no thinking level, so the select is hidden. */}
+      {/* Plain Gemini 3.8 Live has no thinking level, so the slider is hidden. */}
       {supportsThinkingLevel(model) && (
         <ThinkingLevelChoice
           thinkingLevel={thinkingLevel}

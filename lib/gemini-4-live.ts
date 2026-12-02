@@ -27,10 +27,10 @@ export type SupportedModel = (typeof SUPPORTED_MODELS)[number];
 export const DEFAULT_MODEL: SupportedModel = GEMINI_4_LIVE_MODEL;
 
 // Pre-call picker options, in display order.
-export const MODEL_OPTIONS: ReadonlyArray<{ id: SupportedModel; label: string }> = [
-  { id: GEMINI_4_LIVE_MODEL, label: 'Gemini 4 Live' },
-  { id: GEMINI_38_LIVE_MODEL, label: 'Gemini 3.8 Live' },
-  { id: GEMINI_38_LIVE_EXTENDED_THINKING_MODEL, label: 'Gemini 3.8 Extended Thinking' },
+export const MODEL_OPTIONS: ReadonlyArray<{ id: SupportedModel; label: string; hint: string }> = [
+  { id: GEMINI_4_LIVE_MODEL, label: 'Gemini 4 Live', hint: 'Default · thinking level optional' },
+  { id: GEMINI_38_LIVE_MODEL, label: 'Gemini 3.8 Live', hint: 'Previous generation' },
+  { id: GEMINI_38_LIVE_EXTENDED_THINKING_MODEL, label: 'Gemini 3.8 Extended Thinking', hint: 'Previous generation · thinking level optional' },
 ];
 
 export function modelLabel(model: SupportedModel): string {

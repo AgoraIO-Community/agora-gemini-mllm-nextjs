@@ -81,7 +81,7 @@ Key files:
 - [`types/conversation.ts`](../../types/conversation.ts): request and response types.
 - [`components/LandingPage.tsx`](../../components/LandingPage.tsx): pre-call bootstrap and RTM client lifecycle.
 - [`components/ConversationComponent.tsx`](../../components/ConversationComponent.tsx): in-call RTC and toolkit lifecycle.
-- [`components/ModelChoice.tsx`](../../components/ModelChoice.tsx): pre-call model picker (segmented radiogroup).
+- [`components/ModelSelect.tsx`](../../components/ModelSelect.tsx): pre-call model picker (custom dropdown listbox).
 - [`components/ThinkingLevelChoice.tsx`](../../components/ThinkingLevelChoice.tsx): thinking level step slider, shown only for models that support one.
 - [`components/QuickstartPipelineMetrics.tsx`](../../components/QuickstartPipelineMetrics.tsx): latency chips.
 
@@ -135,7 +135,7 @@ API contract:
 
 - Persona and greeting: edit `AGENT_INSTRUCTIONS` and `AGENT_GREETING` in `lib/agent-persona.ts`. The expected text is pinned in `scripts/verify-api-contracts.ts`, so update it there too.
 - Default model: change `DEFAULT_MODEL` in `lib/gemini-4-live.ts`; the picker starts on it and the route uses it when `model` is omitted. Keep it equal to the first `MODEL_OPTIONS` entry, which `verify:api` checks.
-- Remove or reorder picker options: edit `MODEL_OPTIONS` in `lib/gemini-4-live.ts`. To offer a single model, leave one entry and drop `<ModelChoice>` from `components/QuickstartPreCallCard.tsx`. To add a model, extend `SUPPORTED_MODELS` and `MODEL_OPTIONS` there and `SDK_MODELS` in `app/api/invite-agent/route.ts`. Update `supportsThinkingLevel` if the new model has no thinking level.
+- Remove or reorder picker options: edit `MODEL_OPTIONS` (label and hint per option) in `lib/gemini-4-live.ts`. To offer a single model, leave one entry and drop `<ModelSelect>` from `components/QuickstartPreCallCard.tsx`. To add a model, extend `SUPPORTED_MODELS` and `MODEL_OPTIONS` there and `SDK_MODELS` in `app/api/invite-agent/route.ts`. Update `supportsThinkingLevel` if the new model has no thinking level.
 - Default thinking level: the step slider (shown only when `supportsThinkingLevel(model)` is true) in `components/ThinkingLevelChoice.tsx` is optional, and unset means the model default. To force a level, pass `thinkingLevel` in the `GeminiLive` options in `app/api/invite-agent/route.ts`. Keep `THINKING_LEVELS` in `lib/gemini-4-live.ts` matching the SDK's `GeminiThinkingLevels`.
 - Voice: the SDK default is `Puck`. To change it, pass a `voice` option to `GeminiLive` in `app/api/invite-agent/route.ts` and update the voice assertion in `scripts/verify-api-contracts.ts`.
 - Region: change `Area.US` in `app/api/invite-agent/route.ts` and `app/api/stop-conversation/route.ts`.

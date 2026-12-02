@@ -2,9 +2,10 @@
 
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { ModelChoice } from './ModelChoice';
+import { ModelSelect } from './ModelSelect';
 import { ThinkingLevelChoice } from './ThinkingLevelChoice';
 import {
+  MODEL_OPTIONS,
   supportsThinkingLevel,
   type SupportedModel,
   type ThinkingLevel,
@@ -44,7 +45,7 @@ export function QuickstartPreCallCard({
         Pick a Gemini Live model and start talking.
       </p>
 
-      <ModelChoice model={model} onModelChange={onModelChange} disabled={isLoading} />
+      <ModelSelect label="Model" options={MODEL_OPTIONS} value={model} onChange={onModelChange} disabled={isLoading} />
 
       {/* Plain Gemini 3.8 Live has no thinking level, so the slider is hidden. */}
       {supportsThinkingLevel(model) && (

@@ -72,7 +72,7 @@ The model and thinking level are selected in the pre-call UI. The client builds 
 
 ## Test Coverage for Interfaces
 
-- `scripts/verify-api-contracts.ts` asserts token generation, input validation, env failures, SSE framing cases, and the exact `/join` key sets per thinking level, the shared greeting/prompt text (SDK-selected host and headers, no `asr`/`llm`/`tts`). It also checks the picker options and that the client sends each model and never sends a thinking level for plain 3.8.
+- `scripts/verify-api-contracts.ts` asserts token generation, input validation, env failures, SSE framing cases, and the exact `/join` key sets per thinking level, the shared greeting/prompt text (SDK-selected host and headers, no `asr`/`llm`/`tts`). It also checks the dropdown options and that the client sends each model and never sends a thinking level for plain 3.8.
 
 ## Shared Client-Side Interfaces
 

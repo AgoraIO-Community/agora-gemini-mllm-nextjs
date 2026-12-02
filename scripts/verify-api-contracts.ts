@@ -448,6 +448,15 @@ function verifyClientModelRequests() {
       JSON.stringify(['Gemini 4 Live', 'Gemini 3.8 Live', 'Gemini 3.8 Extended Thinking']),
     'picker labels should match the documented names',
   );
+  assert(
+    JSON.stringify(MODEL_OPTIONS.map((option) => option.hint)) ===
+      JSON.stringify([
+        'Default · thinking level optional',
+        'Previous generation',
+        'Previous generation · thinking level optional',
+      ]),
+    'dropdown hints should match the documented text',
+  );
   assert(modelLabel(GEMINI_38_LIVE_MODEL) === 'Gemini 3.8 Live', 'modelLabel should name the in-call model');
   assert(modelLabel(GEMINI_38_LIVE_EXTENDED_THINKING_MODEL) === 'Gemini 3.8 Extended Thinking', 'modelLabel should name the in-call model');
 

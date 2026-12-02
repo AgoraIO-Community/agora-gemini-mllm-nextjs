@@ -30,7 +30,7 @@
 
 ## Agent Behavior Safety
 
-- `gemini-4-live` gets a fixed server-side system prompt and greeting from `lib/agent-persona.ts`; the browser cannot change them. No failure message is sent. `thinking_level` is checked against the SDK's allow-list (`low`, `medium`, `high`).
+- Every supported model gets a fixed server-side system prompt and greeting from `lib/agent-persona.ts`; the browser cannot change them. No failure message is sent. `thinking_level` is checked against the SDK's allow-list (`low`, `medium`, `high`).
 
 ## Operational Security Practices
 

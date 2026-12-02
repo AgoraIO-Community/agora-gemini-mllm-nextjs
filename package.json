@@ -1,7 +1,7 @@
 {
   "name": "agora-gemini-mllm-nextjs",
   "version": "0.1.0",
-  "description": "Next.js voice agent demo for the Gemini 4 Live model (gemini-4-live)",
+  "description": "Next.js voice agent demo for Gemini Live (gemini-4-live by default)",
   "private": true,
   "engines": {
     "node": ">=22"

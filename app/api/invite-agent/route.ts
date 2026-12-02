@@ -11,7 +11,15 @@ import {
 import { ClientStartRequest, AgentResponse } from '@/types/conversation';
 import { DEFAULT_AGENT_UID } from '@/lib/agora';
 import { AGENT_GREETING, AGENT_INSTRUCTIONS } from '@/lib/agent-persona';
-import { GEMINI_4_LIVE_MODEL } from '@/lib/gemini-4-live';
+import {
+  DEFAULT_MODEL,
+  GEMINI_4_LIVE_MODEL,
+  GEMINI_38_LIVE_MODEL,
+  GEMINI_38_LIVE_EXTENDED_THINKING_MODEL,
+  SUPPORTED_MODELS,
+  isSupportedModel,
+  supportsThinkingLevel,
+} from '@/lib/gemini-4-live';
 
 function isSupportedThinkingLevel(value: unknown): value is GeminiThinkingLevel {
   return typeof value === 'string' && (GeminiThinkingLevels as readonly string[]).includes(value);
@@ -20,14 +28,18 @@ function isSupportedThinkingLevel(value: unknown): value is GeminiThinkingLevel 
 // agentUid identifies the AI in the RTC channel — must match the client default.
 const agentUid = String(DEFAULT_AGENT_UID);
 
-// This demo runs gemini-4-live only (live translation has its own quickstart:
-// agora-gemini-4-live-translate-nextjs). The model follows the GA Gemini MLLM
-// path: the SDK sends the same body as models/gemini-3.8-live
-// (advanced_features.enable_mllm, never mllm.enable, which suppresses RTM
-// message.metrics; default URL and voice, default audio scenario) and picks the endpoint
-// from the model name alone. The route never sets a
-// URL, voice, or header itself.
-const MODEL = GeminiLiveModels.Live4;
+// gemini-4-live is the default. models/gemini-3.8-live and
+// models/gemini-3.8-live-extended-thinking are also accepted through the
+// request's `model` field. All three follow the GA Gemini MLLM path: the SDK
+// sends the same body shape (advanced_features.enable_mllm, never mllm.enable,
+// which suppresses RTM message.metrics; default URL and voice, default audio
+// scenario) and picks the endpoint from the model name alone. The route never
+// sets a URL, voice, or header itself.
+const SDK_MODELS = {
+  [GEMINI_4_LIVE_MODEL]: GeminiLiveModels.Live4,
+  [GEMINI_38_LIVE_MODEL]: GeminiLiveModels.Live38,
+  [GEMINI_38_LIVE_EXTENDED_THINKING_MODEL]: GeminiLiveModels.Live38ExtendedThinking,
+} as const;
 
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -43,7 +55,7 @@ export async function POST(request: NextRequest) {
     const {
       requester_id,
       channel_name,
-      model: selectedModel = GEMINI_4_LIVE_MODEL,
+      model: selectedModel = DEFAULT_MODEL,
       thinking_level,
     } = body;
 
@@ -58,8 +70,11 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
-    if (selectedModel !== GEMINI_4_LIVE_MODEL) {
-      return NextResponse.json({ error: 'Invalid model' }, { status: 400 });
+    if (!isSupportedModel(selectedModel)) {
+      return NextResponse.json(
+        { error: `Unsupported model. Supported models: ${SUPPORTED_MODELS.join(', ')}` },
+        { status: 400 },
+      );
     }
     // Unset means "model default": the SDK omits mllm.params.thinking_level.
     if (thinking_level !== undefined && !isSupportedThinkingLevel(thinking_level)) {
@@ -69,9 +84,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (thinking_level !== undefined && !supportsThinkingLevel(selectedModel)) {
+      return NextResponse.json(
+        { error: `thinking level is not supported by ${selectedModel}` },
+        { status: 400 },
+      );
+    }
+
     // --- 2. Build and start the agent ---
 
-    // AgentSession detects the Gemini 4 Live model and selects the
+    // AgentSession detects the Gemini model and selects the
     // correct endpoint automatically.
     // area: change to Area.EU or Area.AP for European or Asia-Pacific deployments.
     const client = new AgoraClient({
@@ -80,7 +102,7 @@ export async function POST(request: NextRequest) {
       appCertificate,
     });
 
-    // Pipeline: one Gemini 4 Live MLLM (ASR + LLM + TTS).
+    // Pipeline: one Gemini Live MLLM (ASR + LLM + TTS).
     // The request is the SDK's GA Gemini MLLM body plus RTM, the metrics and
     // error parameters, the transcribe flags, a
     // system prompt (`mllm.params.instructions`), a greeting
@@ -103,7 +125,7 @@ export async function POST(request: NextRequest) {
       .withMllm(
         new GeminiLive({
           apiKey: requireEnv('GOOGLE_API_KEY'),
-          model: MODEL,
+          model: SDK_MODELS[selectedModel],
           // Persona (see lib/agent-persona.ts).
           instructions: AGENT_INSTRUCTIONS,
           greetingMessage: AGENT_GREETING,

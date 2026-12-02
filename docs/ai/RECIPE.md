@@ -19,87 +19,172 @@ stable_contracts:
   - api.stop-conversation
 ---
 
-# Quickstart Recipe Profile
+# Gemini 4 Live Voice Agent for Next.js
 
-> Looking for the Gemini 3.8 Live version? It's on the [gemini-live-3.8](https://github.com/AgoraIO-Community/agora-gemini-mllm-nextjs/tree/gemini-live-3.8) branch. This repo tracks the latest Gemini Live MLLM model.
+Recipe slug: `agora-gemini-mllm-nextjs`. Use this file to understand, run, adapt or rebuild the repo. The Gemini 3.8 version is on the [`gemini-live-3.8`](https://github.com/AgoraIO-Community/agora-gemini-mllm-nextjs/tree/gemini-live-3.8) branch, and the 3.8 models also work here through the `model` field.
 
-- Slug: `agora-gemini-mllm-nextjs`
-- Name: Gemini 4 Live Voice Agent for Next.js
-- Tracks the latest Gemini Live MLLM model (currently Gemini 4 Live). The Gemini 3.8 Live version is on the [`gemini-live-3.8`](https://github.com/AgoraIO-Community/agora-gemini-mllm-nextjs/tree/gemini-live-3.8) branch.
+## Goal
 
-This repo is a reusable quickstart sample for building browser voice-agent experiences with Agora Conversational AI Engine and the Gemini 4 Live model. Live translation has its own quickstart, `agora-gemini-4-live-translate-nextjs`.
+Build or run a Next.js app where a user talks to a voice agent in the browser. The agent is Ada, an Agora developer advocate, running on Agora Conversational AI Engine with the Gemini 4 Live model (`gemini-4-live`). The agent speaks a greeting first, shows a live transcript and connection status, and reports latency metrics. The user can optionally pick a thinking level (low, medium or high) before the call.
 
-## Recipe Role
+## Stack and prerequisites
 
-- Role: `base` quickstart recipe.
-- Target audience: developers trying the Gemini 4 Live model in a production-style Next.js voice agent app.
-- Reuse model: clone, bind project, run, then customize the thinking level, prompt, or UI.
+- Node.js 22 or newer (`engines.node` is `>=22`, `.nvmrc` is `24`) and pnpm.
+- Next.js 16 (App Router), React 19, TypeScript.
+- Agora SDKs: `agora-agents` `2.16.1` (server, builds and starts the agent), `agora-agent-client-toolkit` `2.10.0`, `agora-agent-uikit` `1.1.0`, `agora-rtc-sdk-ng`, `agora-rtc-react`, `agora-rtm`, `agora-token`.
+- An Agora project with an App ID and App Certificate, from [Agora Console](https://console.agora.io/).
+- A Google API key with access to Gemini 4 Live.
 
-## Recipe Scope
+## Quick start
 
-This base recipe provides a copyable browser voice-agent starter with:
+```bash
+git clone https://github.com/AgoraIO-Community/agora-gemini-mllm-nextjs.git
+cd agora-gemini-mllm-nextjs
+pnpm install
+cp .env.local.example .env.local
+```
 
-- browser RTC audio and RTM event transport
-- server-side token, invite, and stop routes
-- one Gemini 4 Live MLLM provider for end-to-end voice (`gemini-4-live`); no separate STT, LLM, or TTS stage
-- pre-call thinking-level select, plus in-call, transcript, metrics (latency from `enable_metrics: true`), and connection-status UI
+Set these in `.env.local`:
 
-## Model and SDK Notes
+| Variable | Value |
+| --- | --- |
+| `NEXT_PUBLIC_AGORA_APP_ID` | Agora App ID |
+| `NEXT_AGORA_APP_CERTIFICATE` | Agora App Certificate (server-side only) |
+| `GOOGLE_API_KEY` | Google API key (server-side only) |
 
-- `gemini-4-live` follows the SDK's standard Gemini MLLM path: `advanced_features.enable_mllm` merged with `enable_rtm` (never `mllm.enable`, which suppresses RTM `message.metrics`), default URL `https://generativelanguage.googleapis.com`, default voice `Puck`, default audio scenario. The SDK handles endpoint routing from the model name, so the demo does not set URLs, voices, or headers itself.
-- **SDK.** `agora-agents` is pinned to the published npm release `2.16.1`; `GeminiLiveModels.Live4` first shipped in `2.16.0`.
-- `gemini-4-live` gets the shared persona from `lib/agent-persona.ts`: `mllm.greeting_message` (spoken first, before the user talks) and `mllm.params.instructions` (system prompt).
-- `gemini-4-live` takes an optional `thinking_level` (`low`, `medium`, `high`), sent as `mllm.params.thinking_level` and omitted when unset (model default); any other value returns `400`. This demo does not send context updates.
+Then start the app and open the Local URL that Next.js prints (usually `http://localhost:3000`):
 
-## Baseline Implementation Guidance
+```bash
+pnpm dev
+```
 
-This demo is derived from the Agora Next.js quickstart. Use its source and progressive disclosure docs as the starting point for further customization.
+Click start on the pre-call screen, allow the microphone, and talk to Ada. With the Agora CLI, `agora init <name> --recipe agora-gemini-mllm-nextjs` fills in the Agora values; add `GOOGLE_API_KEY` yourself.
 
-Do not recreate Agora ConvoAI integration from memory. Provider schemas, SDK builder fields, token behavior, and RTM event details can drift. For a new baseline implementation, follow [L1/L2/from_scratch_bootstrap.md](L1/L2/from_scratch_bootstrap.md) while copying verified patterns from this repo.
+## Architecture
 
-## Extension Points
+1. The browser calls `GET /api/generate-agora-token` and gets `{ token, uid, channel }`. The token carries both RTC and RTM privileges.
+2. The browser logs in to RTM and joins the RTC channel.
+3. The browser calls `POST /api/invite-agent`. The server builds an agent with `agora-agents` and starts it in the channel with `uid` `123456`.
+4. The agent joins, speaks the greeting, and hears only the requesting user. Audio flows over RTC.
+5. Transcripts, agent state, latency metrics and errors arrive in the browser over RTM.
+6. On hang-up the browser calls `POST /api/stop-conversation` and leaves the channel.
 
-- `api.routes`: add browser-facing routes under `app/api`, with shared request/response types in `types/conversation.ts` when the client consumes them.
-- `prompts.system`: edit `AGENT_INSTRUCTIONS` (sent as `mllm.params.instructions`) and `AGENT_GREETING` (sent as `mllm.greeting_message`) in `lib/agent-persona.ts`. Update the pinned text in `scripts/verify-api-contracts.ts` and keep it in step with the Go and Python recipes.
-- `pipeline.providers`: configure the single `GeminiLive` provider in `app/api/invite-agent/route.ts`. Use `GeminiLiveModels.Live4`; set `thinkingLevel` only when one is selected.
-- `ui.conversation`: customize the pre-call, in-call, transcript, and metrics components. The model ID and thinking-level labels live in `lib/gemini-4-live.ts` (client-safe; must not import `agora-agents`).
+Key files:
 
-## Invariants
+- [`app/api/generate-agora-token/route.ts`](../../app/api/generate-agora-token/route.ts): RTC plus RTM token.
+- [`app/api/invite-agent/route.ts`](../../app/api/invite-agent/route.ts): validates the request, builds and starts the agent.
+- [`app/api/stop-conversation/route.ts`](../../app/api/stop-conversation/route.ts): stops the agent.
+- [`lib/agent-persona.ts`](../../lib/agent-persona.ts): system prompt and greeting.
+- [`lib/gemini-4-live.ts`](../../lib/gemini-4-live.ts): model IDs, default model and thinking levels, safe to import in client code.
+- [`lib/agora.ts`](../../lib/agora.ts): `DEFAULT_AGENT_UID`, shared with the browser.
+- [`lib/conversation.ts`](../../lib/conversation.ts): transcript normalization.
+- [`types/conversation.ts`](../../types/conversation.ts): request and response types.
+- [`components/LandingPage.tsx`](../../components/LandingPage.tsx): pre-call bootstrap and RTM client lifecycle.
+- [`components/ConversationComponent.tsx`](../../components/ConversationComponent.tsx): in-call RTC and toolkit lifecycle.
+- [`components/ThinkingLevelChoice.tsx`](../../components/ThinkingLevelChoice.tsx): thinking level selector.
+- [`components/QuickstartPipelineMetrics.tsx`](../../components/QuickstartPipelineMetrics.tsx): latency chips.
 
-- Keep `RtcTokenBuilder.buildTokenWithRtm` for RTM-capable tokens.
-- Preserve the working token, invite, RTC, RTM, and transcript flow when customizing this derived demo.
-- Preserve StrictMode `isReady` guard for join/mic initialization.
-- Preserve UID remap (`uid="0"`) and `INTERRUPTED` message-list inclusion.
-- `thinking-level.validation`: validate `thinking_level` server-side (`low`, `medium`, `high`, or unset) and return `400` otherwise; keep the UI select limited to the same list.
-- Keep the `lib/gemini-4-live.ts` model ID and thinking levels in sync with the SDK `GeminiLiveModels` and `GeminiThinkingLevels`; `pnpm run verify:api` asserts this.
-- Keep documentation synchronized when workflows/contracts change.
+## How the agent is configured
 
-## Stable Contracts
+`app/api/invite-agent/route.ts` builds the agent with one `GeminiLive` provider:
 
-- `GET /api/generate-agora-token` returns `{ token, uid, channel }`.
-- `POST /api/invite-agent` accepts `{ requester_id, channel_name, model?, thinking_level? }`. `model` must be `gemini-4-live` (the default). `thinking_level` is `low`, `medium`, or `high` (omitted for the model default). Anything else returns `400`. It returns the agent id/state payload.
-- `POST /api/stop-conversation` accepts `{ agent_id }`, stops the agent through the SDK, and treats already-stopping sessions as success.
-- Required env vars are `NEXT_PUBLIC_AGORA_APP_ID`, `NEXT_AGORA_APP_CERTIFICATE`, and server-only `GOOGLE_API_KEY`. No other secrets.
-- `components/LandingPage.tsx` owns pre-call bootstrap and RTM client lifecycle.
-- `components/ConversationComponent.tsx` owns joined-session RTC/toolkit lifecycle.
-- `lib/conversation.ts` owns transcript normalization helpers.
+```ts
+const agent = new Agent({
+  client,
+  parameters: {
+    data_channel: 'rtm',
+    enable_error_message: true,
+    enable_metrics: true,
+  },
+})
+  .withAdvancedFeatures({ enable_rtm: true })
+  .withMllm(
+    new GeminiLive({
+      apiKey: requireEnv('GOOGLE_API_KEY'),
+      model: SDK_MODELS[selectedModel], // GeminiLiveModels.Live4 by default
+      instructions: AGENT_INSTRUCTIONS,
+      greetingMessage: AGENT_GREETING,
+      ...(thinking_level !== undefined && { thinkingLevel: thinking_level }),
+      transcribeAgent: true,
+      transcribeUser: true,
+    }),
+  );
 
-## Internal / Subject to Change
+const session = agent.createSession({
+  channel: channel_name,
+  agentUid,
+  remoteUids: [requester_id],
+});
+const agentId = await session.start();
+```
 
-- Visual styling and copy in the quickstart UI.
-- The model ID, voice defaults, and the greeting/prompt text; update `lib/gemini-4-live.ts` or `lib/agent-persona.ts`, docs, and checks when changing them. The persona text is shared with the Go and Python recipes.
-- Connection issue display heuristics and metric chip presentation.
+- Model: `GeminiLiveModels.Live4` (`gemini-4-live`) by default. The request's `model` field can also select `GeminiLiveModels.Live38` (`models/gemini-3.8-live`) or `GeminiLiveModels.Live38ExtendedThinking` (`models/gemini-3.8-live-extended-thinking`). The route maps the field to the SDK constant and sets no host or header; the SDK routes each model.
+- Prompt and greeting: `AGENT_INSTRUCTIONS` and `AGENT_GREETING` from `lib/agent-persona.ts`, sent as `mllm.params.instructions` and `mllm.greeting_message`.
+- Thinking level: optional `thinkingLevel` of `low`, `medium` or `high`, sent as `mllm.params.thinking_level`. It is omitted when unset and the model default applies. It is allowed for `gemini-4-live` and `models/gemini-3.8-live-extended-thinking`, and rejected for `models/gemini-3.8-live`.
+- `transcribeAgent` and `transcribeUser` are the only source of transcript events for the UI.
+- The area is `Area.US`. Change it to `Area.EU` or `Area.AP` in the `AgoraClient` constructor for other regions (the stop route builds its own client, so change it there too).
 
-## Consumer Onboarding Recipe
+API contract:
 
-1. Install the demo dependencies with `pnpm install`.
-2. Copy `.env.local.example` to `.env.local` and set `NEXT_PUBLIC_AGORA_APP_ID`, `NEXT_AGORA_APP_CERTIFICATE`, and `GOOGLE_API_KEY` in `.env.local`.
-3. Run `pnpm run doctor` and `pnpm dev`; Next chooses an available port.
-4. Validate with `pnpm run lint`, `pnpm run typecheck`, `pnpm run verify:api`, and `pnpm run build` (or `pnpm run verify`) before sharing modifications.
-5. Customize agent behavior and UI using the supported surfaces above.
+- `GET /api/generate-agora-token` takes optional `uid` and `channel` query parameters and returns `{ token, uid, channel }`. A random uid and channel name are generated when omitted.
+- `POST /api/invite-agent` takes `{ requester_id, channel_name, model?, thinking_level? }` and returns `{ agent_id, create_ts, state }`. `requester_id` and `channel_name` are required. `model` is optional and defaults to `gemini-4-live`; it may also be `models/gemini-3.8-live` or `models/gemini-3.8-live-extended-thinking`. Any other model returns `400` with a message listing the supported models. A `thinking_level` with `models/gemini-3.8-live` returns `400`. `thinking_level` must be `low`, `medium` or `high` when present. Invalid values return `400`.
+- `POST /api/stop-conversation` takes `{ agent_id }` and returns `{ success: true }`. An agent that is already stopping or gone also returns success.
 
-## Verification
+## Customize
 
-- `pnpm run lint`, `pnpm run typecheck`, `pnpm run verify:api`, `pnpm run build`: safe without live credentials. `verify:api` mocks session start and checks validation, the thinking level, SDK default URL/voice, and the stop route.
-- `pnpm run doctor` / `pnpm run verify`: need all three values in `.env.local`.
-- `node --import tsx scripts/live-gemini-smoke.ts`: starts and stops real `gemini-4-live` agents. Incurs usage; run only when live testing is intended.
+- Persona and greeting: edit `AGENT_INSTRUCTIONS` and `AGENT_GREETING` in `lib/agent-persona.ts`. The expected text is pinned in `scripts/verify-api-contracts.ts`, so update it there too.
+- Default model: change `DEFAULT_MODEL` in `lib/gemini-4-live.ts`, or send `model` in the request. The UI keeps sending `gemini-4-live`. To add a model, extend `SUPPORTED_MODELS` there and `SDK_MODELS` in `app/api/invite-agent/route.ts`.
+- Default thinking level: the selector in `components/ThinkingLevelChoice.tsx` is optional, and unset means the model default. To force a level, pass `thinkingLevel` in the `GeminiLive` options in `app/api/invite-agent/route.ts`. Keep `THINKING_LEVELS` in `lib/gemini-4-live.ts` matching the SDK's `GeminiThinkingLevels`.
+- Voice: the SDK default is `Puck`. To change it, pass a `voice` option to `GeminiLive` in `app/api/invite-agent/route.ts` and update the voice assertion in `scripts/verify-api-contracts.ts`.
+- Region: change `Area.US` in `app/api/invite-agent/route.ts` and `app/api/stop-conversation/route.ts`.
+- Port: `pnpm dev` uses port 3000 and moves to a free port if it is taken. `pnpm start` runs `scripts/start-standalone.mjs`, which reads `PORT` or its first argument.
+- UI: edit the components in `components/`, for example `QuickstartPreCallCard.tsx`, `QuickstartConversationLayout.tsx`, `QuickstartTranscriptPanel.tsx` and `QuickstartPipelineMetrics.tsx`.
+- New routes: add them under `app/api` and put shared types in `types/conversation.ts`.
+
+## Verify
+
+```bash
+pnpm run lint
+pnpm run typecheck
+pnpm run verify:api
+pnpm run build
+```
+
+These need no live credentials. `verify:api` mocks the session start and checks request validation, the thinking level, the SDK default URL and voice, and the stop route. It never calls Agora or Google.
+
+`pnpm run verify` runs `pnpm run doctor` and then the four commands above. `doctor` checks the Node version, pnpm, and that `.env.local` has all three values.
+
+For a live check, run `node --import tsx scripts/live-gemini-smoke.ts` with real credentials. It starts a real agent, confirms it is running and stops it. This incurs usage.
+
+Success: all commands exit 0. In the browser, the agent speaks its greeting, your speech appears in the transcript, and latency chips appear during the call.
+
+## Gotchas
+
+- Do not set the endpoint, URL or headers by hand. The SDK routes by model name. For stop, use `createPreviewRoute(client, [PreviewFeatures.Gemini])` as the stop route does, because the client-level `stopAgent` does not reach `gemini-4-live`'s endpoint. The stop request has only the agent ID, so the route falls back to the standard client on a 404 to stop agents started on the 3.8 models.
+- `GOOGLE_API_KEY` is required. The invite route throws without it, and `doctor` fails.
+- Missing Agora variables make the token, invite and stop routes return `500`.
+- The invite route accepts `gemini-4-live`, `models/gemini-3.8-live` and `models/gemini-3.8-live-extended-thinking`; any other `model` returns `400`. A thinking level is rejected for `models/gemini-3.8-live`. Thinking levels other than `low`, `medium` or `high` return `400`.
+- Use `.withAdvancedFeatures({ enable_rtm: true })`, not `mllm.enable`. `mllm.enable` suppresses RTM `message.metrics`, so the metrics chips stay empty.
+- Metrics need `enable_metrics: true`. Errors need `enable_error_message: true`.
+- Put the persona on the `GeminiLive` provider. Agent-level `instructions` applies only to a cascading pipeline.
+- Keep `RtcTokenBuilder.buildTokenWithRtm`. An RTC-only token breaks RTM login and transcripts.
+- Keep the `isReady` guard in `ConversationComponent.tsx` for StrictMode, and do not call `client.leave()` or close the microphone track by hand. The hooks own those.
+- Keep the `uid="0"` remap and `INTERRUPTED` turns in the transcript list. Otherwise user turns render as agent turns or the panel does not open.
+- `DEFAULT_AGENT_UID` must match between the invite route and the browser.
+- `lib/gemini-4-live.ts` must not import `agora-agents`, which is server-only.
+
+## Related docs
+
+- [L0 repo card](L0_repo_card.md)
+- [Setup](L1/01_setup.md)
+- [Architecture](L1/02_architecture.md)
+- [Code map](L1/03_code_map.md)
+- [Conventions](L1/04_conventions.md)
+- [Workflows](L1/05_workflows.md)
+- [Interfaces](L1/06_interfaces.md)
+- [Gotchas](L1/07_gotchas.md)
+- [Security](L1/08_security.md)
+- [Invite agent config](L1/L2/invite_agent_config.md)
+- [From-scratch bootstrap](L1/L2/from_scratch_bootstrap.md)
+- [Token model](L1/L2/token_model.md)
+- [Transcript pipeline](L1/L2/transcript_pipeline.md)

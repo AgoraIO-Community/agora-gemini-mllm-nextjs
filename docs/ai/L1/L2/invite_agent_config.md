@@ -8,8 +8,10 @@ thinking_level? }` and reads only `NEXT_PUBLIC_AGORA_APP_ID`,
 constructs `AgoraClient` and an `Agent` with one `GeminiLive` provider. There is
 no separate STT, LLM, or TTS stage.
 
-The request model must be `gemini-4-live` (the default) and maps to
-`GeminiLiveModels.Live4`. It follows the SDK's GA Gemini MLLM path: the SDK supplies
+The request model is `gemini-4-live` (the default), `models/gemini-3.8-live` or
+`models/gemini-3.8-live-extended-thinking`, mapped to `GeminiLiveModels.Live4` /
+`Live38` / `Live38ExtendedThinking`. Other values return `400`, and a thinking
+level is rejected for plain 3.8. It follows the SDK's GA Gemini MLLM path: the SDK supplies
 `advanced_features.enable_mllm` (never `mllm.enable`), the URL
 (`https://generativelanguage.googleapis.com`), the `Puck` voice, the default
 `audio_scenario`, and picks the endpoint from the
@@ -21,12 +23,10 @@ model name; the route sets none of them.
   (`mllm.params.instructions`, the system prompt). No language codes. An optional
   `thinking_level` (`low`, `medium`, `high`) goes to the SDK's `thinkingLevel`
   (`mllm.params.thinking_level`); it is omitted when unset.
-- Any other `model` (including `gemini-4-live-translate`; live translation is the
-  separate `agora-gemini-4-live-translate-nextjs` quickstart) or an unknown
-  thinking level returns `400`.
+- Any other `model` or an unknown thinking level returns `400`.
 
 The route uses `DEFAULT_AGENT_UID`, shared with the browser client. It sends
-the SDK's GA Gemini MLLM `/join` body, identical to `models/gemini-3.8-live`
+the SDK's GA Gemini MLLM `/join` body, identical for all three models
 apart from the model:
 
 - `properties`: `advanced_features` `{ enable_mllm: true, enable_rtm: true }`,
@@ -51,5 +51,5 @@ requester's RTC channel; `/api/stop-conversation` stops it by agent ID through
 
 Verify the request shape with `pnpm run verify:api`.
 With credentials, `node --import tsx
-scripts/live-gemini-smoke.ts` starts `gemini-4-live` agents, checks `RUNNING`,
+scripts/live-gemini-smoke.ts` starts agents for each supported model, checks `RUNNING`,
 and stops it.

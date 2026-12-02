@@ -31,7 +31,7 @@ Agora Cloud
 ## Start Sequence
 
 1. UI fetches RTC+RTM token and channel.
-2. UI invites the `gemini-4-live` agent (with `thinking_level` when one is selected) and initializes RTM in parallel. The route uses `GeminiLiveModels.Live4`; the SDK routes the model to the correct endpoint automatically. Stop goes through the same SDK routing.
+2. UI invites the `gemini-4-live` agent (with `thinking_level` when one is selected) and initializes RTM in parallel. The route uses `GeminiLiveModels.Live4` by default (or `Live38` / `Live38ExtendedThinking` when the request's `model` selects one); the SDK routes the model to the correct endpoint automatically. Stop goes through the same SDK routing.
 3. UI mounts conversation view.
 4. `useJoin` connects RTC once `isReady` guard passes.
 5. `AgoraVoiceAI.init()` subscribes transcript/state/metrics streams.

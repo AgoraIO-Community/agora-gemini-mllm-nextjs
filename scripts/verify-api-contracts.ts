@@ -4,8 +4,13 @@ import {
   GEMINI_4_LIVE_MODEL,
   GEMINI_38_LIVE_MODEL,
   GEMINI_38_LIVE_EXTENDED_THINKING_MODEL,
+  MODEL_OPTIONS,
   SUPPORTED_MODELS,
   THINKING_LEVELS,
+  buildModelRequestFields,
+  modelLabel,
+  resolveThinkingLevel,
+  supportsThinkingLevel,
 } from '../lib/gemini-4-live';
 import { AGENT_GREETING, AGENT_INSTRUCTIONS } from '../lib/agent-persona';
 import { RtcTokenBuilder } from 'agora-token';
@@ -430,10 +435,55 @@ async function verifyStopConversationFallsBackForStandardEndpoint() {
   }
 }
 
+// The pre-call UI builds the invite body's model fields with
+// buildModelRequestFields. Check what the client sends for each model.
+function verifyClientModelRequests() {
+  assert(
+    JSON.stringify(MODEL_OPTIONS.map((option) => option.id)) === JSON.stringify(SUPPORTED_MODELS),
+    'the picker should offer every supported model, in order',
+  );
+  assert(MODEL_OPTIONS[0].id === DEFAULT_MODEL, 'the default model should be the first picker option');
+  assert(
+    JSON.stringify(MODEL_OPTIONS.map((option) => option.label)) ===
+      JSON.stringify(['Gemini 4 Live', 'Gemini 3.8 Live', 'Gemini 3.8 Extended Thinking']),
+    'picker labels should match the documented names',
+  );
+  assert(
+    JSON.stringify(MODEL_OPTIONS.map((option) => option.hint)) ===
+      JSON.stringify([
+        'Default · thinking level optional',
+        'Previous generation',
+        'Previous generation · thinking level optional',
+      ]),
+    'dropdown hints should match the documented text',
+  );
+  assert(modelLabel(GEMINI_38_LIVE_MODEL) === 'Gemini 3.8 Live', 'modelLabel should name the in-call model');
+  assert(modelLabel(GEMINI_38_LIVE_EXTENDED_THINKING_MODEL) === 'Gemini 3.8 Extended Thinking', 'modelLabel should name the in-call model');
+
+  for (const model of SUPPORTED_MODELS) {
+    const noLevel = buildModelRequestFields(model, undefined);
+    assert(noLevel.model === model, `client should send ${model}`);
+    assert(!('thinking_level' in noLevel), `client should omit thinking_level when unset for ${model}`);
+
+    for (const level of THINKING_LEVELS) {
+      const fields = buildModelRequestFields(model, level);
+      assert(fields.model === model, `client should send ${model} with a level`);
+      if (model === GEMINI_38_LIVE_MODEL) {
+        assert(!('thinking_level' in fields), `client must never send thinking_level for ${model}`);
+        assert(!supportsThinkingLevel(model) && resolveThinkingLevel(model, level) === undefined,
+          'plain 3.8 should clear the thinking level');
+      } else {
+        assert(fields.thinking_level === level, `client should send thinking_level ${level} for ${model}`);
+      }
+    }
+  }
+}
+
 async function main() {
   await verifyGenerateAgoraTokenRoute();
   await verifyGenerateAgoraTokenReplacesZeroUid();
   verifyModelConstantsMatchSdk();
+  verifyClientModelRequests();
   await verifyInviteAgentValidation();
   await verifyInviteAgentSuccess();
   await verifyStopConversationValidation();

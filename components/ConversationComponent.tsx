@@ -92,6 +92,7 @@ function isRtmSalStatusPayload(value: unknown): value is RtmSalStatusPayload {
 
 export default function ConversationComponent({
   agoraData,
+  model,
   rtmClient,
   onTokenWillExpire,
   onEndConversation,
@@ -480,7 +481,7 @@ export default function ConversationComponent({
           onToggle={() => setIsConnectionDetailsOpen((open) => !open)}
         />
       }
-      pipelineMetrics={<QuickstartPipelineMetrics metrics={agentMetrics} />}
+      pipelineMetrics={<QuickstartPipelineMetrics metrics={agentMetrics} model={model} />}
       transcriptPanel={
         <QuickstartTranscriptPanel
           messageList={messageList}

@@ -1,5 +1,7 @@
 'use client';
 
+import { modelLabel, type SupportedModel } from '@/lib/gemini-4-live';
+
 export type QuickstartAgentMetric = {
   type: string;
   name: string;
@@ -9,12 +11,13 @@ export type QuickstartAgentMetric = {
 
 type QuickstartPipelineMetricsProps = {
   metrics: QuickstartAgentMetric[];
+  model: SupportedModel;
 };
 
 const PIPELINE = [
   {
     key: 'mllm',
-    label: 'Gemini 4 Live MLLM',
+    label: 'MLLM',
     metricTypes: ['mllm', 'llm'],
   },
 ] as const;
@@ -25,6 +28,7 @@ function formatMetricName(name: string) {
 
 export function QuickstartPipelineMetrics({
   metrics,
+  model,
 }: QuickstartPipelineMetricsProps) {
   const latestByType = new Map<string, QuickstartAgentMetric>();
   for (const metric of metrics) {
@@ -49,7 +53,7 @@ export function QuickstartPipelineMetrics({
               </span>
             )}
             <span className="rounded-md border border-border bg-transparent px-2 py-0.5 text-xs font-semibold leading-4 text-foreground shadow-sm">
-              {step.label}
+              {modelLabel(model)} {step.label}
               {metric && (
                 <span
                   className="ml-2 text-primary"

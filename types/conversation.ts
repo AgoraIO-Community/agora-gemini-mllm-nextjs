@@ -11,7 +11,7 @@ export interface AgoraTokenData {
 export interface ClientStartRequest {
   requester_id: string;
   channel_name: string;
-  /** Optional; defaults to `gemini-4-live`. Also accepts the two 3.8 models. */
+  /** Optional; defaults to `gemini-4-live`. Also accepts the two 3.8 models (the pre-call picker sends one). */
   model?: SupportedModel;
   /** Sent as `mllm.params.thinking_level`; omitted when unset (model default). */
   thinking_level?: ThinkingLevel;
@@ -34,6 +34,8 @@ export interface AgoraRenewalTokens {
 
 export interface ConversationComponentProps {
   agoraData: AgoraTokenData;
+  /** Model the agent was started with, shown in the in-call pipeline chip. */
+  model: SupportedModel;
   rtmClient: RTMClient;
   onTokenWillExpire: (uid: string) => Promise<AgoraRenewalTokens>;
   onEndConversation: () => void;

@@ -2,13 +2,21 @@
 
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ModelSelect } from './ModelSelect';
 import { ThinkingLevelChoice } from './ThinkingLevelChoice';
-import type { ThinkingLevel } from '@/lib/gemini-4-live';
+import {
+  MODEL_OPTIONS,
+  supportsThinkingLevel,
+  type SupportedModel,
+  type ThinkingLevel,
+} from '@/lib/gemini-4-live';
 
 type QuickstartPreCallCardProps = {
   isLoading: boolean;
   error: string | null;
   onStartConversation: () => void;
+  model: SupportedModel;
+  onModelChange: (model: SupportedModel) => void;
   thinkingLevel: ThinkingLevel | undefined;
   onThinkingLevelChange: (level: ThinkingLevel | undefined) => void;
 };
@@ -17,6 +25,8 @@ export function QuickstartPreCallCard({
   isLoading,
   error,
   onStartConversation,
+  model,
+  onModelChange,
   thinkingLevel,
   onThinkingLevelChange,
 }: QuickstartPreCallCardProps) {
@@ -32,14 +42,19 @@ export function QuickstartPreCallCard({
         Try Agora&apos;s Voice Agent
       </h1>
       <p className="mt-[14px] text-sm font-medium leading-6 text-muted-foreground">
-        Talk with Ada on Gemini 4 Live.
+        Pick a Gemini Live model and start talking.
       </p>
 
-      <ThinkingLevelChoice
-        thinkingLevel={thinkingLevel}
-        onThinkingLevelChange={onThinkingLevelChange}
-        disabled={isLoading}
-      />
+      <ModelSelect label="Model" options={MODEL_OPTIONS} value={model} onChange={onModelChange} disabled={isLoading} />
+
+      {/* Plain Gemini 3.8 Live has no thinking level, so the slider is hidden. */}
+      {supportsThinkingLevel(model) && (
+        <ThinkingLevelChoice
+          thinkingLevel={thinkingLevel}
+          onThinkingLevelChange={onThinkingLevelChange}
+          disabled={isLoading}
+        />
+      )}
 
       <Button
         onClick={onStartConversation}

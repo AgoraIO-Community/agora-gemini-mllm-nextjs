@@ -2,7 +2,9 @@
 
 A Next.js voice agent demo for Gemini 4 Live (`gemini-4-live`) on Agora Conversational AI Engine. Talk to Ada, an Agora developer advocate, from your browser and see live transcripts.
 
-The Gemini 3.8 version is on the [gemini-live-3.8](https://github.com/AgoraIO-Community/agora-gemini-mllm-nextjs/tree/gemini-live-3.8) branch.
+![Model dropdown and thinking-level slider](docs/images/quickstart.gif)
+
+The original standalone Gemini 3.8 version is on the [gemini-live-3.8](https://github.com/AgoraIO-Community/agora-gemini-mllm-nextjs/tree/gemini-live-3.8) branch.
 
 ## Prerequisites
 
@@ -41,11 +43,15 @@ The prompt, greeting and model settings are in `lib/agent-persona.ts` and `app/a
 
 ## Models
 
-Gemini 4 Live (`gemini-4-live`) is the default. `models/gemini-3.8-live` and `models/gemini-3.8-live-extended-thinking` also work: send them in the `model` field of `/api/invite-agent`. The default is `DEFAULT_MODEL` in `lib/gemini-4-live.ts`.
+The pre-call screen has a model dropdown with three choices:
 
-## Thinking level
+- Gemini 4 Live (`gemini-4-live`), the default and preselected.
+- Gemini 3.8 Live (`models/gemini-3.8-live`).
+- Gemini 3.8 Extended Thinking (`models/gemini-3.8-live-extended-thinking`).
 
-The pre-call screen has an optional thinking level selector (low, medium or high). When unset, `thinking_level` is omitted and the model default applies. It applies to `gemini-4-live` and `models/gemini-3.8-live-extended-thinking`; `models/gemini-3.8-live` rejects it.
+The dropdown sends the choice in the `model` field of `/api/invite-agent`, and the call screen shows which model is running. The default is `DEFAULT_MODEL` in `lib/gemini-4-live.ts`.
+
+A thinking level slider (Default, Low, Medium or High) shows for Gemini 4 Live and Gemini 3.8 Extended Thinking. It is hidden for Gemini 3.8 Live, which has no thinking level, and switching to it clears any level. When no level is set, `thinking_level` is omitted and the model default applies.
 
 ## Verify
 

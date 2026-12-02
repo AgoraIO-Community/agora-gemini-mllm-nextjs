@@ -45,6 +45,7 @@ types/               Shared TypeScript route/component contracts
 
 - Change agent greeting/prompt text -> `lib/agent-persona.ts`.
 - Change agent model/VAD -> `app/api/invite-agent/route.ts`.
+- Change the default model or the dropdown options -> `lib/gemini-4-live.ts` (`DEFAULT_MODEL`, `MODEL_OPTIONS`) and `components/ModelSelect.tsx`.
 - Change token policy/channel naming -> `app/api/generate-agora-token/route.ts`.
 - Change transcript mapping behavior -> `lib/conversation.ts` + `components/ConversationComponent.tsx`.
 - Change session bootstrap UX -> `components/LandingPage.tsx`.

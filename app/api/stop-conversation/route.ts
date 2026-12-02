@@ -43,7 +43,7 @@ export async function POST(request: Request) {
     }
 
     // A stateless stop must reach the same endpoint the agent was started on;
-    // the SDK's createPreviewRoute supplies the host and header for Gemini 4 Live.
+    // the SDK's createPreviewRoute supplies the host and header for Gemini 4 Live, and the standard client covers the 3.8 models.
     const client = new AgoraClient({
       area: Area.US,
       appId,
@@ -56,11 +56,18 @@ export async function POST(request: Request) {
       channelName: 'stop',
       uid: 0,
     });
+    const stopRequest = { appid: appId, agentId: agent_id };
+    const stopOptions = { headers: { Authorization: `agora token=${token}` } };
     try {
-      await route.agents.stop(
-        { appid: appId, agentId: agent_id },
-        { headers: { Authorization: `agora token=${token}` } },
-      );
+      try {
+        await route.agents.stop(stopRequest, stopOptions);
+      } catch (error) {
+        // The stop request carries only the agent ID, not the model. An agent
+        // started on a models/gemini-3.8-live* model lives on the standard
+        // endpoint, so a 404 here means "try the standard client".
+        if ((error as { statusCode?: number } | null)?.statusCode !== 404) throw error;
+        await client.agents.stop(stopRequest, stopOptions);
+      }
     } catch (error) {
       if (isAgentAlreadyStoppingOrStopped(error)) {
         // Treat stop as idempotent: agent is already exiting (or gone).

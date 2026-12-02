@@ -39,9 +39,13 @@ With the Agora CLI, `agora init <name> --recipe agora-gemini-mllm-nextjs` fills 
 
 The prompt, greeting and model settings are in `lib/agent-persona.ts` and `app/api/invite-agent/route.ts`.
 
+## Models
+
+Gemini 4 Live (`gemini-4-live`) is the default. `models/gemini-3.8-live` and `models/gemini-3.8-live-extended-thinking` also work: send them in the `model` field of `/api/invite-agent`. The default is `DEFAULT_MODEL` in `lib/gemini-4-live.ts`.
+
 ## Thinking level
 
-The pre-call screen has an optional thinking level selector (low, medium or high). When unset, `thinking_level` is omitted and the model default applies.
+The pre-call screen has an optional thinking level selector (low, medium or high). When unset, `thinking_level` is omitted and the model default applies. It applies to `gemini-4-live` and `models/gemini-3.8-live-extended-thinking`; `models/gemini-3.8-live` rejects it.
 
 ## Verify
 

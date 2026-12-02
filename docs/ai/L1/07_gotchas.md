@@ -21,7 +21,7 @@
 - Keep `DEFAULT_AGENT_UID` aligned between the invite route and browser client.
 - RTM subscription failures may only surface through SAL status or raw signaling fallback events.
 - `thinking_level` is sent only when selected; any value other than `low`, `medium`, or `high` returns `400`.
-- The route accepts only `model: "gemini-4-live"`; any other value returns `400`.
+- The route accepts `gemini-4-live` (default), `models/gemini-3.8-live` and `models/gemini-3.8-live-extended-thinking`; any other `model` returns `400`. `thinking_level` with `models/gemini-3.8-live` returns `400`.
 - Stop is a separate stateless request. The SDK client-level `stopAgent(agentId)` does not target this model's endpoint, so the stop route uses the SDK's `createPreviewRoute(client, [PreviewFeatures.Gemini])`. Do not hand-roll URLs or headers.
 
 ## Frontend Lifecycle Pitfalls

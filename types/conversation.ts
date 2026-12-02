@@ -1,5 +1,5 @@
 import type { RTMClient } from 'agora-rtm';
-import type { Gemini4LiveModel, ThinkingLevel } from '@/lib/gemini-4-live';
+import type { SupportedModel, ThinkingLevel } from '@/lib/gemini-4-live';
 
 export interface AgoraTokenData {
   token: string;
@@ -11,8 +11,8 @@ export interface AgoraTokenData {
 export interface ClientStartRequest {
   requester_id: string;
   channel_name: string;
-  /** Optional; the only accepted value is `gemini-4-live` (the default). */
-  model?: Gemini4LiveModel;
+  /** Optional; defaults to `gemini-4-live`. Also accepts the two 3.8 models. */
+  model?: SupportedModel;
   /** Sent as `mllm.params.thinking_level`; omitted when unset (model default). */
   thinking_level?: ThinkingLevel;
 }

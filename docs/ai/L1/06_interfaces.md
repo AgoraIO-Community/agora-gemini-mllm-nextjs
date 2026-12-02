@@ -33,7 +33,7 @@ Success (`AgentResponse`):
 { "agent_id": "...", "create_ts": 1710000000, "state": "RUNNING" }
 ```
 
-`model` is optional and must be `gemini-4-live` (the default).
+`model` is optional and defaults to `gemini-4-live`. It may also be `models/gemini-3.8-live` or `models/gemini-3.8-live-extended-thinking`; anything else returns `400`. `thinking_level` is rejected for `models/gemini-3.8-live`.
 `thinking_level` (`low`, `medium`, `high`) is optional; when omitted, no
 `thinking_level` is sent (model default). The SDK routes the model to the
 correct endpoint automatically. Validation failures return `400`;

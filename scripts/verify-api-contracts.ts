@@ -1,5 +1,12 @@
 import { GeminiLiveModels, GeminiThinkingLevels } from 'agora-agents';
-import { GEMINI_4_LIVE_MODEL, THINKING_LEVELS } from '../lib/gemini-4-live';
+import {
+  DEFAULT_MODEL,
+  GEMINI_4_LIVE_MODEL,
+  GEMINI_38_LIVE_MODEL,
+  GEMINI_38_LIVE_EXTENDED_THINKING_MODEL,
+  SUPPORTED_MODELS,
+  THINKING_LEVELS,
+} from '../lib/gemini-4-live';
 import { AGENT_GREETING, AGENT_INSTRUCTIONS } from '../lib/agent-persona';
 import { RtcTokenBuilder } from 'agora-token';
 import { NextRequest } from 'next/server';
@@ -124,23 +131,46 @@ async function verifyInviteAgentValidation() {
   );
   for (const invalid of [
     { model: 'unknown' },
-    { model: 'models/gemini-3.8-live' },
-    { model: 'models/gemini-3.8-live-extended-thinking' },
-    // Any model other than gemini-4-live is rejected.
+    // Any model outside the supported list is rejected, including the translate model.
     { model: 'not-a-real-model' },
+    { model: 'gemini-4-live-translate' },
+    { model: 'models/gemini-3.8-live-translate' },
+    { model: '' },
+    // Plain 3.8 has no thinking level.
+    ...THINKING_LEVELS.map((level) => ({ model: 'models/gemini-3.8-live', thinking_level: level })),
     ...['', 'none', 'minimal', 'HIGH', 'max', 1, true, null].map((level) => ({ model: 'gemini-4-live', thinking_level: level })),
+    ...['', 'none', 'HIGH', 1].map((level) => ({ model: 'models/gemini-3.8-live-extended-thinking', thinking_level: level })),
     ...['', 'none', 'minimal', 'HIGH', 'max', 1, true, null].map((level) => ({ thinking_level: level })),
-  ]) {
+  ] as Array<Record<string, unknown>>) {
     const response = await inviteAgent(new NextRequest('http://localhost:3000/api/invite-agent', {
       body: JSON.stringify({ requester_id: 'user-1', channel_name: 'test-channel', ...invalid }),
       method: 'POST',
     }));
     assert(response.status === 400, `POST /api/invite-agent should reject ${JSON.stringify(invalid)}`);
+    const errorBody = await getJson(response);
+    if ('model' in invalid && !('thinking_level' in invalid)) {
+      assert(
+        typeof errorBody.error === 'string' && SUPPORTED_MODELS.every((m) => (errorBody.error as string).includes(m)),
+        'unsupported model error should list the supported models',
+      );
+    }
+    if (invalid.model === GEMINI_38_LIVE_MODEL && THINKING_LEVELS.includes(invalid.thinking_level as never)) {
+      assert(
+        errorBody.error === 'thinking level is not supported by models/gemini-3.8-live',
+        'plain 3.8 should explain that a thinking level is not supported',
+      );
+    }
   }
 }
 
 function verifyModelConstantsMatchSdk() {
   assert(GEMINI_4_LIVE_MODEL === GeminiLiveModels.Live4, 'gemini-4-live ID should match the SDK');
+  assert(GEMINI_38_LIVE_MODEL === GeminiLiveModels.Live38, 'gemini-3.8-live ID should match the SDK');
+  assert(
+    GEMINI_38_LIVE_EXTENDED_THINKING_MODEL === GeminiLiveModels.Live38ExtendedThinking,
+    'gemini-3.8-live-extended-thinking ID should match the SDK',
+  );
+  assert(DEFAULT_MODEL === GEMINI_4_LIVE_MODEL, 'gemini-4-live should be the default model');
   assert(
     JSON.stringify(THINKING_LEVELS) === JSON.stringify(GeminiThinkingLevels),
     'thinking levels should match the SDK GeminiThinkingLevels',
@@ -158,6 +188,7 @@ const EXPECTED_INSTRUCTIONS = [
   'If you do not know a specific fact about Agora, say so plainly and suggest checking docs.agora.io. Keep most replies to one or two sentences unless the user explicitly asks for more detail.',
 ].join('\n\n');
 
+const GA_BASE = 'https://api-us-west-1.agora.io/api/conversational-ai-agent';
 const PREVIEW_BASE = 'https://us-west-1-preview.ai.agora.io/api/conversational-ai-agent';
 
 function sortedKeys(value: unknown): string[] {
@@ -195,6 +226,9 @@ async function verifyInviteAgentSuccess() {
       { body: { thinking_level: 'low' }, model: 'gemini-4-live', thinkingLevel: 'low' },
       { body: { model: 'gemini-4-live', thinking_level: 'medium' }, model: 'gemini-4-live', thinkingLevel: 'medium' },
       { body: { model: 'gemini-4-live', thinking_level: 'high' }, model: 'gemini-4-live', thinkingLevel: 'high' },
+      { body: { model: 'models/gemini-3.8-live' }, model: 'models/gemini-3.8-live' },
+      { body: { model: 'models/gemini-3.8-live-extended-thinking' }, model: 'models/gemini-3.8-live-extended-thinking' },
+      { body: { model: 'models/gemini-3.8-live-extended-thinking', thinking_level: 'low' }, model: 'models/gemini-3.8-live-extended-thinking', thinkingLevel: 'low' },
     ] as Array<{ body: Record<string, unknown>; model: string; thinkingLevel?: string }>) {
       joinBody = null;
       joinUrl = '';
@@ -210,14 +244,19 @@ async function verifyInviteAgentSuccess() {
       assert(body.agent_id === 'mock-agent-id', `${label} should return the started agent id`);
       assert(body.state === 'RUNNING', `${label} should return RUNNING state`);
 
-      // Host and gate: the NEW preview host, no legacy /preview path segment.
+      // Host and gate: the SDK routes by model name. gemini-4-live uses the
+      // preview host with the gemini feature header; the 3.8 models use the
+      // GA host with no feature header. The route sets neither itself.
+      const isGa = selection.model !== 'gemini-4-live';
+      const expectedBase = isGa ? GA_BASE : PREVIEW_BASE;
       assert(
-        joinUrl === `${PREVIEW_BASE}/v2/projects/${process.env.NEXT_PUBLIC_AGORA_APP_ID}/join`,
-        `${label} should POST /join on the new preview host (got ${joinUrl})`,
+        joinUrl === `${expectedBase}/v2/projects/${process.env.NEXT_PUBLIC_AGORA_APP_ID}/join`,
+        `${label} should POST /join on the SDK-routed host (got ${joinUrl})`,
       );
       assert(!joinUrl.includes('partner.ai.agora.io') && !joinUrl.includes('/preview/api/'),
         `${label} must not use the legacy preview host`);
-      assert(featureHeader === 'gemini', `${label} should send agora-feature: gemini`);
+      assert(featureHeader === (isGa ? '' : 'gemini'),
+        `${label} should send agora-feature: ${isGa ? '(none)' : 'gemini'} (got ${featureHeader})`);
 
       assert(joinBody !== null, `${label} should send a /join body`);
       const sent = joinBody as JoinJson;
@@ -257,7 +296,7 @@ async function verifyInviteAgentSuccess() {
         `${label} parameters should be { data_channel: "rtm", enable_metrics: true, enable_error_message: true, audio_scenario: "default" (SDK default) }`);
 
       const mllm = props.mllm;
-      // gemini-4-live carries the persona.
+      // Every supported model carries the persona.
       assertKeys(mllm, ['api_key', 'greeting_message', 'params', 'url', 'vendor'], `${label} mllm`);
       assert(!('enable' in mllm), `${label} must not send mllm.enable (it suppresses RTM message.metrics)`);
       assert(mllm.vendor === 'gemini', `${label} mllm.vendor should be gemini`);
@@ -269,7 +308,7 @@ async function verifyInviteAgentSuccess() {
         ...(selection.thinkingLevel ? ['thinking_level'] : []),
       ];
       assertKeys(mllm.params, expectedParams, `${label} mllm.params`);
-      assert(mllm.params.model === selection.model, `${label} should send gemini-4-live`);
+      assert(mllm.params.model === selection.model, `${label} should send the selected model`);
       assert(mllm.params.voice === 'Puck', `${label} should use the SDK default Gemini voice`);
       assert(mllm.params.transcribe_agent === true && mllm.params.transcribe_user === true,
         `${label} should keep the transcribe flags that feed the transcript panel`);
@@ -362,6 +401,35 @@ async function verifyStopConversationSuccess() {
   }
 }
 
+async function verifyStopConversationFallsBackForStandardEndpoint() {
+  const { POST: stopConversation } =
+    await import('../app/api/stop-conversation/route');
+  const originalFetch = globalThis.fetch;
+  const urls: string[] = [];
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    urls.push(url);
+    // The preview host does not know this agent (started on a 3.8 model).
+    if (url.startsWith(PREVIEW_BASE)) {
+      return new Response('{"reason":"NotFound"}', { status: 404, headers: { 'content-type': 'application/json' } });
+    }
+    return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    const response = await stopConversation(new NextRequest('http://localhost:3000/api/stop-conversation', {
+      body: JSON.stringify({ agent_id: 'ga-agent-id' }),
+      method: 'POST',
+    }));
+    const body = await getJson(response);
+    assert(response.status === 200 && body.success === true && body.state === undefined,
+      'stop should succeed through the standard endpoint when the preview host returns 404');
+    assert(urls.length === 2 && urls[1] === `${GA_BASE}/v2/projects/${process.env.NEXT_PUBLIC_AGORA_APP_ID}/agents/ga-agent-id/leave`,
+      `stop should fall back to the standard endpoint (got ${urls.join(', ')})`);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+
 async function main() {
   await verifyGenerateAgoraTokenRoute();
   await verifyGenerateAgoraTokenReplacesZeroUid();
@@ -370,6 +438,7 @@ async function main() {
   await verifyInviteAgentSuccess();
   await verifyStopConversationValidation();
   await verifyStopConversationSuccess();
+  await verifyStopConversationFallsBackForStandardEndpoint();
 
   console.log('API contract checks passed');
 }

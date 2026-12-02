@@ -34,6 +34,8 @@ async function main() {
   for (const [model, extra] of [
     ['gemini-4-live', {}],
     ['gemini-4-live', { thinking_level: 'high' }],
+    ['models/gemini-3.8-live', {}],
+    ['models/gemini-3.8-live-extended-thinking', { thinking_level: 'low' }],
   ] as const) {
     const channel = `sdk-smoke-${Date.now()}-${process.pid}`;
     let agentId: string | undefined;

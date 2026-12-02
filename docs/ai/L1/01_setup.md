@@ -32,7 +32,7 @@ agora project doctor --deep
 
 The agent UID is a constant in demo code. The agent (`gemini-4-live`) speaks the greeting from `lib/agent-persona.ts` first. The pre-call UI shows a thinking-level select (Default, Low, Medium, High; Default sends no `thinking_level`). Live translation is a separate quickstart (`agora-gemini-4-live-translate-nextjs`).
 
-`agora-agents` is pinned to the published release `2.16.0`. `agora-token` stays pinned to `2.0.6` (with a matching `overrides` entry in `pnpm-workspace.yaml`); remove both pins once `agora-agents` 2.16.1 or newer is used.
+`agora-agents` is pinned to the published release `2.16.1`.
 
 ## Primary Commands
 

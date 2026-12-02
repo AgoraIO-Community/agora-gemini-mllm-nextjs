@@ -29,7 +29,7 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - Messaging: `agora-rtm` for transcripts, agent state, metrics, and error events
 - Toolkit core: `agora-agent-client-toolkit` for `AgoraVoiceAI`, transcript helpers, and turn status
 - UI components: `agora-agent-uikit` for visualizer, transcript, and mic controls
-- Server SDK: `agora-agents` for managed agent session startup. pinned to the published release `2.16.0`. `agora-token` is pinned to `2.0.6` (also in the `pnpm-workspace.yaml` overrides) because `agora-agents` 2.16.0 with `agora-token` 2.0.7 issues tokens that expire after 1 second; remove the pin once `agora-agents` 2.16.1 or newer is used.
+- Server SDK: `agora-agents` for managed agent session startup. pinned to the published release `2.16.1`.
 - API routes: token generation, agent invite, chat, and stop routes live in `app/api`
 - Agent config: the demo runs one Gemini model, `gemini-4-live`. The pre-call UI shows a thinking-level select (Default, Low, Medium, High); the route passes it as `thinkingLevel` -> `mllm.params.thinking_level` and omits it for Default. The route sends the greeting (`greetingMessage` -> `mllm.greeting_message`) and system prompt (`instructions` -> `mllm.params.instructions`) from `lib/agent-persona.ts`. The route uses `GeminiLiveModels.Live4`; the model follows the SDK's GA Gemini MLLM path, so the SDK supplies `advanced_features.enable_mllm` (never `mllm.enable`, which suppresses RTM `message.metrics`), the default URL, `Puck` voice, and audio scenario, and picks the endpoint from the model name. GOOGLE_API_KEY is required.
 

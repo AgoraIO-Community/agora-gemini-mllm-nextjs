@@ -47,8 +47,7 @@ This base recipe provides a copyable browser voice-agent starter with:
 ## Model and SDK Notes
 
 - `gemini-4-live` follows the SDK's standard Gemini MLLM path: `advanced_features.enable_mllm` merged with `enable_rtm` (never `mllm.enable`, which suppresses RTM `message.metrics`), default URL `https://generativelanguage.googleapis.com`, default voice `Puck`, default audio scenario. The SDK handles endpoint routing from the model name, so the demo does not set URLs, voices, or headers itself.
-- **SDK.** `agora-agents` is pinned to the published npm release `2.16.0`, the first release with `GeminiLiveModels.Live4`.
-- **agora-token pin.** `agora-token` is pinned to `2.0.6` (package.json and the `overrides` entry in `pnpm-workspace.yaml`) because `agora-agents` 2.16.0 combined with `agora-token` 2.0.7 issues Conversational AI tokens that expire after 1 second. Remove the pin and the override once you use `agora-agents` 2.16.1 or newer.
+- **SDK.** `agora-agents` is pinned to the published npm release `2.16.1`; `GeminiLiveModels.Live4` first shipped in `2.16.0`.
 - `gemini-4-live` gets the shared persona from `lib/agent-persona.ts`: `mllm.greeting_message` (spoken first, before the user talks) and `mllm.params.instructions` (system prompt).
 - `gemini-4-live` takes an optional `thinking_level` (`low`, `medium`, `high`), sent as `mllm.params.thinking_level` and omitted when unset (model default); any other value returns `400`. This demo does not send context updates.
 

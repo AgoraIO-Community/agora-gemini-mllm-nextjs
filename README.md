@@ -59,8 +59,8 @@ With the Agora CLI, `agora init <name> --recipe agora-gemini-mllm-nextjs` writes
 
 ## Dependency notes
 
-- `agora-agents` is pinned to the published release `2.16.0`.
-- `agora-token` is pinned to `2.0.6` in `package.json` and through `overrides` in `pnpm-workspace.yaml`. `agora-agents` 2.16.0 with `agora-token` 2.0.7 issues Conversational AI tokens that expire after 1 second, so the agent drops almost immediately. Remove the pin and the override once you use `agora-agents` 2.16.1 or newer.
+- `agora-agents` is pinned to the published release `2.16.1`.
+- `agora-token` is a direct dependency (`^2.0.7`), used to mint the browser RTC and RTM token.
 
 ### Request shape
 

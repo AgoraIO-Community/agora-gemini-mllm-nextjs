@@ -13,7 +13,13 @@ import type {
 import { ErrorBoundary } from './ErrorBoundary';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { QuickstartPreCallCard } from './QuickstartPreCallCard';
-import { GEMINI_4_LIVE_MODEL, type ThinkingLevel } from '@/lib/gemini-4-live';
+import {
+  DEFAULT_MODEL,
+  buildModelRequestFields,
+  resolveThinkingLevel,
+  type SupportedModel,
+  type ThinkingLevel,
+} from '@/lib/gemini-4-live';
 
 // Dynamically import the ConversationComponent with ssr disabled
 const ConversationComponent = dynamic(() => import('./ConversationComponent'), {
@@ -58,6 +64,7 @@ const AgoraProvider = dynamic(
 export default function LandingPage() {
   const [showConversation, setShowConversation] = useState(false);
   // undefined = model default: the route omits mllm.params.thinking_level.
+  const [model, setModel] = useState<SupportedModel>(DEFAULT_MODEL);
   const [thinkingLevel, setThinkingLevel] = useState<ThinkingLevel | undefined>(undefined);
 
   // Preload heavy modules on mount so they're already cached when the user
@@ -101,9 +108,9 @@ export default function LandingPage() {
           body: JSON.stringify({
             requester_id: responseData.uid,
             channel_name: responseData.channel,
-            model: GEMINI_4_LIVE_MODEL,
-            // Omitted when unset so the model uses its default thinking level.
-            ...(thinkingLevel !== undefined && { thinking_level: thinkingLevel }),
+            // The selected model, plus a thinking level only when the model
+            // supports one and one is set (omitted so the model default applies).
+            ...buildModelRequestFields(model, thinkingLevel),
           } as ClientStartRequest),
         })
           .then(async (res) => {
@@ -229,6 +236,12 @@ export default function LandingPage() {
               isLoading={isLoading}
               error={error}
               onStartConversation={handleStartConversation}
+              model={model}
+              onModelChange={(next) => {
+                setModel(next);
+                // Drop the level when the new model cannot take one.
+                setThinkingLevel((level) => resolveThinkingLevel(next, level));
+              }}
               thinkingLevel={thinkingLevel}
               onThinkingLevelChange={setThinkingLevel}
             />
@@ -247,6 +260,7 @@ export default function LandingPage() {
                   <AgoraProvider>
                     <ConversationComponent
                       agoraData={agoraData}
+                      model={model}
                       rtmClient={rtmClient}
                       onTokenWillExpire={handleTokenWillExpire}
                       onEndConversation={handleEndConversation}

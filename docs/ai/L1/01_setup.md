@@ -30,7 +30,7 @@ agora project doctor --deep
 - `NEXT_AGORA_APP_CERTIFICATE`: Agora App Certificate (server only).
 - `GOOGLE_API_KEY`: Gemini API key (server only).
 
-The agent UID is a constant in demo code. The agent (`gemini-4-live` by default; `model` can also be a 3.8 model) speaks the greeting from `lib/agent-persona.ts` first. The pre-call UI shows a thinking-level select (Default, Low, Medium, High; Default sends no `thinking_level`)..
+The agent UID is a constant in demo code. The agent speaks the greeting from `lib/agent-persona.ts` first. The pre-call UI has a model picker (Gemini 4 Live by default, Gemini 3.8 Live, Gemini 3.8 Live Extended Thinking) and, for the two models that support it, a thinking-level select (Default, Low, Medium, High; Default sends no `thinking_level`). Gemini 3.8 Live hides the select and never sends a level.
 
 `agora-agents` is pinned to the published release `2.16.1`.
 

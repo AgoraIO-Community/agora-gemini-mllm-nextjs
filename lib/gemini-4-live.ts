@@ -22,9 +22,20 @@ export const SUPPORTED_MODELS = [
 
 export type SupportedModel = (typeof SUPPORTED_MODELS)[number];
 
-// The model used when the request omits `model`. The UI sends this value.
-// Change this one constant to feature a different model by default.
+// The model used when the request omits `model`, and the model the pre-call
+// picker starts on. Change this one constant to feature a different default.
 export const DEFAULT_MODEL: SupportedModel = GEMINI_4_LIVE_MODEL;
+
+// Pre-call picker options, in display order.
+export const MODEL_OPTIONS: ReadonlyArray<{ id: SupportedModel; label: string }> = [
+  { id: GEMINI_4_LIVE_MODEL, label: 'Gemini 4 Live' },
+  { id: GEMINI_38_LIVE_MODEL, label: 'Gemini 3.8 Live' },
+  { id: GEMINI_38_LIVE_EXTENDED_THINKING_MODEL, label: 'Gemini 3.8 Live Extended Thinking' },
+];
+
+export function modelLabel(model: SupportedModel): string {
+  return MODEL_OPTIONS.find(option => option.id === model)?.label ?? model;
+}
 
 // Plain models/gemini-3.8-live has no thinking level; the others accept one.
 export function supportsThinkingLevel(model: SupportedModel): boolean {
@@ -51,4 +62,22 @@ export const THINKING_LEVEL_LABELS: Record<ThinkingLevel, string> = {
 
 export function isThinkingLevel(value: unknown): value is ThinkingLevel {
   return typeof value === 'string' && (THINKING_LEVELS as readonly string[]).includes(value);
+}
+
+// The thinking level to send for a model: the chosen level if the model
+// supports one, otherwise undefined so the request never carries it.
+export function resolveThinkingLevel(
+  model: SupportedModel,
+  level: ThinkingLevel | undefined,
+): ThinkingLevel | undefined {
+  return supportsThinkingLevel(model) ? level : undefined;
+}
+
+// Body fields the client sends to /api/invite-agent for the chosen model.
+export function buildModelRequestFields(
+  model: SupportedModel,
+  level: ThinkingLevel | undefined,
+): { model: SupportedModel; thinking_level?: ThinkingLevel } {
+  const resolved = resolveThinkingLevel(model, level);
+  return { model, ...(resolved !== undefined && { thinking_level: resolved }) };
 }

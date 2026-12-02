@@ -68,11 +68,11 @@ Optional and behavior-affecting:
 
 The agent UID is a constant in the demo. The route sends the greeting
 (`mllm.greeting_message`) and system prompt (`mllm.params.instructions`) from `lib/agent-persona.ts`.
-The thinking level is selected in the pre-call UI.
+The model and thinking level are selected in the pre-call UI. The client builds the `model` and `thinking_level` fields with `buildModelRequestFields` in `lib/gemini-4-live.ts`, which drops the level for `models/gemini-3.8-live`.
 
 ## Test Coverage for Interfaces
 
-- `scripts/verify-api-contracts.ts` asserts token generation, input validation, env failures, SSE framing cases, and the exact `/join` key sets per thinking level, the shared greeting/prompt text (SDK-selected host and headers, no `asr`/`llm`/`tts`).
+- `scripts/verify-api-contracts.ts` asserts token generation, input validation, env failures, SSE framing cases, and the exact `/join` key sets per thinking level, the shared greeting/prompt text (SDK-selected host and headers, no `asr`/`llm`/`tts`). It also checks the picker options and that the client sends each model and never sends a thinking level for plain 3.8.
 
 ## Shared Client-Side Interfaces
 

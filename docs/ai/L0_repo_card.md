@@ -1,6 +1,6 @@
 # agora-gemini-mllm-nextjs — Repo Card
 
-> Gemini 4 Live conversational demo (`gemini-4-live` by default, plus the two 3.8 models via the `model` field, with an optional thinking level).
+> Gemini Live conversational demo with a pre-call model picker (`gemini-4-live` by default, plus the two 3.8 models) and an optional thinking level.
 
 ## Identity
 

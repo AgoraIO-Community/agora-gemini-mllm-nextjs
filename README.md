@@ -2,7 +2,7 @@
 
 A Next.js voice agent demo for Gemini 4 Live (`gemini-4-live`) on Agora Conversational AI Engine. Talk to Ada, an Agora developer advocate, from your browser and see live transcripts.
 
-![Pre-call card with the model dropdown and thinking-level slider](docs/images/quickstart.png)
+![Model dropdown and thinking-level slider](docs/images/quickstart.gif)
 
 The original standalone Gemini 3.8 version is on the [gemini-live-3.8](https://github.com/AgoraIO-Community/agora-gemini-mllm-nextjs/tree/gemini-live-3.8) branch.
 

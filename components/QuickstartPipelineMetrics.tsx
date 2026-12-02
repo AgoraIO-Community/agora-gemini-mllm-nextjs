@@ -14,7 +14,7 @@ type QuickstartPipelineMetricsProps = {
 const PIPELINE = [
   {
     key: 'mllm',
-    label: 'Gemini 3.8 Live MLLM',
+    label: 'Gemini 4 Live MLLM',
     metricTypes: ['mllm', 'llm'],
   },
 ] as const;

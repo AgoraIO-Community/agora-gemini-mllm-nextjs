@@ -20,6 +20,9 @@
 - Missing `NEXT_PUBLIC_AGORA_APP_ID`/`NEXT_AGORA_APP_CERTIFICATE` yields hard 500s on token/invite/stop routes.
 - Keep `DEFAULT_AGENT_UID` aligned between the invite route and browser client.
 - RTM subscription failures may only surface through SAL status or raw signaling fallback events.
+- `thinking_level` is sent only when selected; any value other than `low`, `medium`, or `high` returns `400`.
+- This repo is conversational only. The route rejects `model: "gemini-4-live-translate"` with `400`; live translation is the separate `agora-gemini-4-live-translate-nextjs` quickstart.
+- Stop is a separate stateless request. The SDK client-level `stopAgent(agentId)` does not target this model's endpoint, so the stop route uses the SDK's `createPreviewRoute(client, [PreviewFeatures.Gemini])`. Do not hand-roll URLs or headers.
 
 ## Frontend Lifecycle Pitfalls
 

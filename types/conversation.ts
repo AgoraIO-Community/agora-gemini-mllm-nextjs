@@ -1,4 +1,5 @@
 import type { RTMClient } from 'agora-rtm';
+import type { Gemini4LiveModel, ThinkingLevel } from '@/lib/gemini-4-live';
 
 export interface AgoraTokenData {
   token: string;
@@ -10,8 +11,10 @@ export interface AgoraTokenData {
 export interface ClientStartRequest {
   requester_id: string;
   channel_name: string;
-  model?: 'models/gemini-3.8-live' | 'models/gemini-3.8-live-extended-thinking';
-  thinking_level?: 'low' | 'medium' | 'high';
+  /** Optional; the only accepted value is `gemini-4-live` (the default). */
+  model?: Gemini4LiveModel;
+  /** Sent as `mllm.params.thinking_level`; omitted when unset (model default). */
+  thinking_level?: ThinkingLevel;
 }
 
 export interface StopConversationRequest {

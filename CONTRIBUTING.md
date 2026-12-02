@@ -15,8 +15,8 @@ Thank you for your interest in contributing! This document provides guidelines f
 1. Fork and clone the repository:
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/agent-quickstart-nextjs.git
-cd agent-quickstart-nextjs
+git clone https://github.com/YOUR_USERNAME/agora-gemini-mllm-nextjs.git
+cd agora-gemini-mllm-nextjs
 ```
 
 2. Install dependencies:
@@ -28,10 +28,10 @@ pnpm install
 3. Set up your environment variables:
 
 ```bash
-cp env.local.example .env.local
+cp .env.local.example .env.local
 ```
 
-Use the Agora CLI to create or select a project, then copy the exported values into `.env.local` using the variable names from `env.local.example`:
+Use the Agora CLI to create or select a project, then copy the exported values into `.env.local` using the variable names from `.env.local.example`:
 
 ```bash
 agora login

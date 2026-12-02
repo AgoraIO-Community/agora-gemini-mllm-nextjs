@@ -2,24 +2,21 @@
 
 import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { ModelChoice, type DemoModel, type ThinkingLevel } from './ModelChoice';
+import { ThinkingLevelChoice } from './ThinkingLevelChoice';
+import type { ThinkingLevel } from '@/lib/gemini-4-live';
 
 type QuickstartPreCallCardProps = {
   isLoading: boolean;
   error: string | null;
   onStartConversation: () => void;
-  model: DemoModel;
-  onModelChange: (model: DemoModel) => void;
-  thinkingLevel: ThinkingLevel;
-  onThinkingLevelChange: (level: ThinkingLevel) => void;
+  thinkingLevel: ThinkingLevel | undefined;
+  onThinkingLevelChange: (level: ThinkingLevel | undefined) => void;
 };
 
 export function QuickstartPreCallCard({
   isLoading,
   error,
   onStartConversation,
-  model,
-  onModelChange,
   thinkingLevel,
   onThinkingLevelChange,
 }: QuickstartPreCallCardProps) {
@@ -35,10 +32,14 @@ export function QuickstartPreCallCard({
         Try Agora&apos;s Voice Agent
       </h1>
       <p className="mt-[14px] text-sm font-medium leading-6 text-muted-foreground">
-        Compare two Gemini live voice models in one conversation.
+        Talk with Ada on Gemini 4 Live.
       </p>
 
-      <ModelChoice model={model} onModelChange={onModelChange} thinkingLevel={thinkingLevel} onThinkingLevelChange={onThinkingLevelChange} disabled={isLoading} />
+      <ThinkingLevelChoice
+        thinkingLevel={thinkingLevel}
+        onThinkingLevelChange={onThinkingLevelChange}
+        disabled={isLoading}
+      />
 
       <Button
         onClick={onStartConversation}

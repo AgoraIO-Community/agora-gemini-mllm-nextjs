@@ -1,6 +1,6 @@
 # Agent Development Guide
 
-This guide is for coding agents making changes in `agora-gemini-mllm`.
+This guide is for coding agents making changes in `agora-gemini-mllm-nextjs` (recipe slug `agora-gemini-mllm-nextjs`). This repo is conversational only; live translation lives in the separate `agora-gemini-4-live-translate-nextjs` quickstart.
 
 ## How to Load
 
@@ -29,9 +29,9 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - Messaging: `agora-rtm` for transcripts, agent state, metrics, and error events
 - Toolkit core: `agora-agent-client-toolkit` for `AgoraVoiceAI`, transcript helpers, and turn status
 - UI components: `agora-agent-uikit` for visualizer, transcript, and mic controls
-- Server SDK: `agora-agents` for managed agent session startup
+- Server SDK: `agora-agents` for managed agent session startup. pinned to the published release `2.16.1`.
 - API routes: token generation, agent invite, chat, and stop routes live in `app/api`
-- Agent config: the pre-call model picker chooses Gemini 3.8 Live or Gemini 3.8 Live Extended Thinking; only Extended Thinking receives the selected low/medium/high thinking level. The route sends these public IDs directly to the preview gateway. NEXT_GOOGLE_API_KEY is required.
+- Agent config: the demo runs one Gemini model, `gemini-4-live`. The pre-call UI shows a thinking-level select (Default, Low, Medium, High); the route passes it as `thinkingLevel` -> `mllm.params.thinking_level` and omits it for Default. The route sends the greeting (`greetingMessage` -> `mllm.greeting_message`) and system prompt (`instructions` -> `mllm.params.instructions`) from `lib/agent-persona.ts`. The route uses `GeminiLiveModels.Live4`; the model follows the SDK's GA Gemini MLLM path, so the SDK supplies `advanced_features.enable_mllm` (never `mllm.enable`, which suppresses RTM `message.metrics`), the default URL, `Puck` voice, and audio scenario, and picks the endpoint from the model name. GOOGLE_API_KEY is required.
 
 ## Supported Modes
 
@@ -57,7 +57,7 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 ## Key Files
 
 - `app/api/generate-agora-token/route.ts`: issues RTC + RTM tokens for the browser user.
-- `app/api/invite-agent/route.ts`: starts the managed agent session; edit here for system prompt, VAD, model, or voice changes.
+- `app/api/invite-agent/route.ts`: starts the managed agent session; edit here for model or thinking-level changes. Keep the body to the SDK's GA Gemini MLLM body plus the recipe additions; `verify:api` asserts exact key sets.
 - `app/api/stop-conversation/route.ts`: stops the agent session.
 - `app/api/chat/completions/route.ts`: optional OpenAI-compatible SSE proxy for a custom LLM (not wired by default).
 - `components/LandingPage.tsx`: session bootstrap, RTM setup, provider wiring, and conversation lifecycle.
@@ -66,8 +66,11 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - `components/QuickstartPipelineMetrics.tsx`: per-stage latency chips from `AGENT_METRICS`.
 - `components/QuickstartTranscriptPanel.tsx`: live transcript rail.
 - `lib/agora.ts`: shared agent UID defaults.
+- `lib/agent-persona.ts`: greeting and system prompt for `gemini-4-live` (text shared with the Go and Python recipes).
+- `lib/gemini-4-live.ts`: client-safe `gemini-4-live` model ID and thinking levels (must not import `agora-agents`).
+- `components/ThinkingLevelChoice.tsx`: pre-call thinking-level select.
 - `lib/conversation.ts`: transcript normalization and visualizer state mapping.
-- `env.local.example`: local environment template.
+- `.env.local.example`: local environment template.
 - `scripts/verify-api-contracts.ts`: route contract verification.
 
 ## Patterns
@@ -129,7 +132,9 @@ useEffect(() => {
 - Keep RTC client creation StrictMode-safe with `useRef`, not `useMemo`.
 - Keep token generation on `RtcTokenBuilder.buildTokenWithRtm`.
 - Keep transcript UID remapping aligned with the toolkit sentinel behavior.
-- Require NEXT_GOOGLE_API_KEY for Gemini MLLM sessions.
+- Require GOOGLE_API_KEY for Gemini MLLM sessions.
+- Never hand-roll endpoint URLs, voices, or `agora-feature` headers; let the SDK route the model.
+- Validate `thinking_level` (`low`/`medium`/`high`, omitted when unset) server-side; reject anything else, and any `model` other than `gemini-4-live`, with `400`.
 - Keep README, AGENTS, and `docs/ai/` aligned with implementation changes.
 
 ## Commands
@@ -171,9 +176,10 @@ pnpm run build
 - Do not call `localMicrophoneTrack.close()` manually; it breaks hook ownership.
 - Do not remove the `isReady` guard.
 - Do not set `reactStrictMode: false` as a workaround.
-- Do not use the deprecated `turnDetection.type: 'agora_vad'` flat API; use `turnDetection.config.start_of_speech` and `turnDetection.config.end_of_speech`.
+- Do not add extra keys to the `/join` body (`idle_timeout`, `enable_tools`, `turn_detection`), and do not override the SDK defaults (`advanced_features.enable_mllm`, URL, voice, `audio_scenario`) and never add `mllm.enable` (it stops RTM `message.metrics` from arriving); the only additions kept are RTM, the `transcribe_*` flags, `enable_metrics`/`enable_error_message` (same as the original recipe), and the greeting, prompt, and optional `thinking_level`. `asr`, `llm`, and `tts` must never appear.
 - Do not replace `RtcTokenBuilder.buildTokenWithRtm` with an RTC-only token builder.
-- Do not hide SDK requirements only in `CLAUDE.md`; all agent-facing guidance belongs in `AGENTS.md`.
+- Do not hide SDK requirements in side files; all agent-facing guidance belongs in `AGENTS.md`.
+- Do not add live translation (`gemini-4-live-translate`, `translate_to`, `echo_target_language`) here; it belongs in `agora-gemini-4-live-translate-nextjs`.
 
 ## Done Criteria
 
@@ -204,8 +210,8 @@ Before finishing a change:
 
 ### General rules
 
-- **No AI tool names** — never mention claude, cursor, copilot, cody, aider, gemini, codex, chatgpt, or gpt-3/4 in commit messages or PR descriptions.
-- **No Co-Authored-By trailers** — omit AI attribution lines.
+- **No tool attribution** — keep commit messages and PR descriptions free of tool or assistant names.
+- **No trailers** — omit attribution lines from commits.
 - **No `--no-verify`** — let git hooks run normally.
 - **No git config changes** — do not modify `user.name` or `user.email`.
 

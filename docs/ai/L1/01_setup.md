@@ -28,9 +28,11 @@ agora project doctor --deep
 
 - `NEXT_PUBLIC_AGORA_APP_ID`: Agora project App ID.
 - `NEXT_AGORA_APP_CERTIFICATE`: Agora App Certificate (server only).
-- `NEXT_GOOGLE_API_KEY`: Gemini API key (server only).
+- `GOOGLE_API_KEY`: Gemini API key (server only).
 
-The greeting and agent UID are constants in demo code. The pre-call UI selects Gemini 3.8 Live or Gemini 3.8 Live Extended Thinking, with a low/medium/high slider for Extended Thinking.
+The agent UID is a constant in demo code. The agent (`gemini-4-live`) speaks the greeting from `lib/agent-persona.ts` first. The pre-call UI shows a thinking-level select (Default, Low, Medium, High; Default sends no `thinking_level`). Live translation is a separate quickstart (`agora-gemini-4-live-translate-nextjs`).
+
+`agora-agents` is pinned to the published release `2.16.1`.
 
 ## Primary Commands
 
@@ -100,7 +102,7 @@ Vercel:
 When setup docs/config change:
 
 1. Update `README.md` environment/commands sections.
-2. Update `env.local.example` if variable set changes.
+2. Update `.env.local.example` if variable set changes.
 3. Update `docs/ai/L1/01_setup.md` and `L0_repo_card.md` `Last Reviewed`.
 4. Run at least `pnpm run typecheck` and `pnpm run verify:api`.
 

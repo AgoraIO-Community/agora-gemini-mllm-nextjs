@@ -1,4 +1,6 @@
-import { Agent } from 'agora-agents';
+import { GeminiLiveModels, GeminiThinkingLevels } from 'agora-agents';
+import { GEMINI_4_LIVE_MODEL, THINKING_LEVELS } from '../lib/gemini-4-live';
+import { AGENT_GREETING, AGENT_INSTRUCTIONS } from '../lib/agent-persona';
 import { RtcTokenBuilder } from 'agora-token';
 import { NextRequest } from 'next/server';
 
@@ -14,7 +16,7 @@ function getJson(response: Response) {
 
 process.env.NEXT_PUBLIC_AGORA_APP_ID = '0123456789abcdef0123456789abcdef';
 process.env.NEXT_AGORA_APP_CERTIFICATE = 'fedcba9876543210fedcba9876543210';
-process.env.NEXT_GOOGLE_API_KEY = 'fake-google-key';
+process.env.GOOGLE_API_KEY = 'fake-google-key';
 
 async function verifyGenerateAgoraTokenRoute() {
   const { GET: generateAgoraToken } =
@@ -311,99 +313,165 @@ async function verifyInviteAgentValidation() {
   );
   for (const invalid of [
     { model: 'unknown' },
-    { model: 'walkie-talkie' },
-    { model: 'models/gemini-3.8-live', thinking_level: 'high' },
-    { model: 'models/gemini-3.8-live-extended-thinking', thinking_level: 'extreme' },
+    { model: 'models/gemini-3.8-live' },
+    { model: 'models/gemini-3.8-live-extended-thinking' },
+    // Live translation is a separate quickstart; this demo rejects the translate model.
+    { model: 'gemini-4-live-translate' },
+    ...['', 'none', 'minimal', 'HIGH', 'max', 1, true, null].map((level) => ({ model: 'gemini-4-live', thinking_level: level })),
+    ...['', 'none', 'minimal', 'HIGH', 'max', 1, true, null].map((level) => ({ thinking_level: level })),
   ]) {
     const response = await inviteAgent(new NextRequest('http://localhost:3000/api/invite-agent', {
       body: JSON.stringify({ requester_id: 'user-1', channel_name: 'test-channel', ...invalid }),
       method: 'POST',
     }));
-    assert(response.status === 400, 'POST /api/invite-agent should reject invalid model or thinking level');
+    assert(response.status === 400, `POST /api/invite-agent should reject ${JSON.stringify(invalid)}`);
   }
+}
+
+function verifyModelConstantsMatchSdk() {
+  assert(GEMINI_4_LIVE_MODEL === GeminiLiveModels.Live4, 'gemini-4-live ID should match the SDK');
+  assert(
+    JSON.stringify(THINKING_LEVELS) === JSON.stringify(GeminiThinkingLevels),
+    'thinking levels should match the SDK GeminiThinkingLevels',
+  );
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type JoinJson = Record<string, any>;
+
+// Same persona text as the Go and Python recipes.
+const EXPECTED_GREETING = "Hi there! I'm Ada, your virtual assistant from Agora. How can I help?";
+const EXPECTED_INSTRUCTIONS = [
+  "You are Ada, an agentic developer advocate from Agora. You help developers understand and build with Agora's Conversational AI platform.",
+  'Agora is a real-time communications company. The product you represent is the Agora Conversational AI Engine.',
+  'If you do not know a specific fact about Agora, say so plainly and suggest checking docs.agora.io. Keep most replies to one or two sentences unless the user explicitly asks for more detail.',
+].join('\n\n');
+
+const PREVIEW_BASE = 'https://us-west-1-preview.ai.agora.io/api/conversational-ai-agent';
+
+function sortedKeys(value: unknown): string[] {
+  return Object.keys((value ?? {}) as Record<string, unknown>).sort();
+}
+
+function assertKeys(actual: unknown, expected: string[], label: string) {
+  assert(
+    JSON.stringify(sortedKeys(actual)) === JSON.stringify([...expected].sort()),
+    `${label} keys should be exactly [${[...expected].sort().join(', ')}] but were [${sortedKeys(actual).join(', ')}]`,
+  );
 }
 
 async function verifyInviteAgentSuccess() {
   const { POST: inviteAgent } = await import('../app/api/invite-agent/route');
-  const originalCreateSession = Agent.prototype.createSession;
-  let capturedModel: string | undefined;
-  let capturedThinkingLevel: unknown;
-  let capturedSessionConfig: {
-    channel?: string;
-    agentUid?: string;
-    remoteUids?: string[];
-  } | null = null;
+  const originalFetch = globalThis.fetch;
+  let joinUrl = '';
+  let featureHeader = '';
+  let joinBody: JoinJson | null = null;
 
-  Agent.prototype.createSession = (function (this: Agent, sessionConfig: unknown) {
-    capturedModel = this.mllm?.params?.model;
-    capturedThinkingLevel = this.mllm?.params?.thinking_level;
-    capturedSessionConfig = sessionConfig as {
-      channel?: string;
-      agentUid?: string;
-      remoteUids?: string[];
-    };
-    return {
-      start: async () => 'mock-agent-id',
-    };
-  }) as unknown as typeof Agent.prototype.createSession;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    joinUrl = String(input);
+    featureHeader = new Headers(init?.headers).get('agora-feature') ?? '';
+    joinBody = JSON.parse(String(init?.body));
+    return new Response(JSON.stringify({ agent_id: 'mock-agent-id' }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  }) as typeof fetch;
 
   try {
     for (const selection of [
-      { model: 'models/gemini-3.8-live', expectedVendorModel: 'models/gemini-3.8-live', expectedThinking: undefined },
-      { model: 'models/gemini-3.8-live-extended-thinking', expectedVendorModel: 'models/gemini-3.8-live-extended-thinking', thinking_level: 'low', expectedThinking: 'low' },
-      { model: 'models/gemini-3.8-live-extended-thinking', expectedVendorModel: 'models/gemini-3.8-live-extended-thinking', thinking_level: 'medium', expectedThinking: 'medium' },
-      { model: 'models/gemini-3.8-live-extended-thinking', expectedVendorModel: 'models/gemini-3.8-live-extended-thinking', thinking_level: 'high', expectedThinking: 'high' },
-    ]) {
-      const request = new NextRequest('http://localhost:3000/api/invite-agent', {
-        body: JSON.stringify({ requester_id: 'user-4321', channel_name: 'test-channel', model: selection.model, ...(selection.thinking_level ? { thinking_level: selection.thinking_level } : {}) }),
+      { body: {}, model: 'gemini-4-live' },
+      { body: { model: 'gemini-4-live' }, model: 'gemini-4-live' },
+      { body: { thinking_level: 'low' }, model: 'gemini-4-live', thinkingLevel: 'low' },
+      { body: { model: 'gemini-4-live', thinking_level: 'medium' }, model: 'gemini-4-live', thinkingLevel: 'medium' },
+      { body: { model: 'gemini-4-live', thinking_level: 'high' }, model: 'gemini-4-live', thinkingLevel: 'high' },
+    ] as Array<{ body: Record<string, unknown>; model: string; thinkingLevel?: string }>) {
+      joinBody = null;
+      joinUrl = '';
+      featureHeader = '';
+      const response = await inviteAgent(new NextRequest('http://localhost:3000/api/invite-agent', {
+        body: JSON.stringify({ requester_id: 'user-4321', channel_name: 'test-channel', ...selection.body }),
         method: 'POST',
-      });
-      const response = await inviteAgent(request);
+      }));
       const body = await getJson(response);
+      const label = `POST /api/invite-agent (${selection.model}${selection.thinkingLevel ? `, thinking_level=${selection.thinkingLevel}` : ''})`;
 
-    assert(
-      response.status === 200,
-      'POST /api/invite-agent should return 200 on success',
-    );
-    assert(
-      body.agent_id === 'mock-agent-id',
-      'POST /api/invite-agent should return the started agent id',
-    );
-    assert(
-      body.state === 'RUNNING',
-      'POST /api/invite-agent should return RUNNING state',
-    );
-    assert(capturedModel === selection.expectedVendorModel,
-      'POST /api/invite-agent should map the public 3.8 ID to the current preview vendor model');
-    assert(capturedThinkingLevel === selection.expectedThinking,
-      'POST /api/invite-agent should use the selected thinking level only when available');
+      assert(response.status === 200, `${label} should return 200 on success`);
+      assert(body.agent_id === 'mock-agent-id', `${label} should return the started agent id`);
+      assert(body.state === 'RUNNING', `${label} should return RUNNING state`);
 
-    assert(
-      capturedSessionConfig !== null,
-      'POST /api/invite-agent should call createSession',
-    );
-    const sessionConfig = capturedSessionConfig as {
-      channel?: string;
-      agentUid?: string;
-      remoteUids?: string[];
-    };
+      // Host and gate: the NEW preview host, no legacy /preview path segment.
+      assert(
+        joinUrl === `${PREVIEW_BASE}/v2/projects/${process.env.NEXT_PUBLIC_AGORA_APP_ID}/join`,
+        `${label} should POST /join on the new preview host (got ${joinUrl})`,
+      );
+      assert(!joinUrl.includes('partner.ai.agora.io') && !joinUrl.includes('/preview/api/'),
+        `${label} must not use the legacy preview host`);
+      assert(featureHeader === 'gemini', `${label} should send agora-feature: gemini`);
 
-    assert(
-      sessionConfig.channel === 'test-channel',
-      'POST /api/invite-agent should pass the requested channel to createSession',
-    );
-    assert(
-      sessionConfig.agentUid === '123456',
-      'POST /api/invite-agent should use the hardcoded agent UID for the session',
-    );
-    assert(
-      JSON.stringify(sessionConfig.remoteUids) ===
-        JSON.stringify(['user-4321']),
-      'POST /api/invite-agent should scope the session to the requesting user',
-    );
+      assert(joinBody !== null, `${label} should send a /join body`);
+      const sent = joinBody as JoinJson;
+      // Top level: only name + properties.
+      assertKeys(sent, ['name', 'properties'], `${label} request body`);
+      const props = sent.properties;
+      // MLLM request: asr, llm, and tts must never appear, not even as null.
+      for (const stage of ['asr', 'llm', 'tts']) {
+        assert(!(stage in props), `${label} must not send properties.${stage}`);
+      }
+      // Required keys plus RTM, transcribe, and metrics/error keys (same as the original recipe).
+      assertKeys(
+        props,
+        ['advanced_features', 'agent_rtc_uid', 'channel', 'mllm', 'parameters', 'remote_rtc_uids', 'token'],
+        `${label} properties`,
+      );
+      assert(props.channel === 'test-channel', `${label} should pass the requested channel`);
+      assert(props.agent_rtc_uid === '123456', `${label} should use the hardcoded agent UID`);
+      assert(JSON.stringify(props.remote_rtc_uids) === JSON.stringify(['user-4321']),
+        `${label} should scope the session to the requesting user`);
+      assert(typeof props.token === 'string' && props.token.length > 0, `${label} should send a token`);
+      // The model sends the GA Gemini MLLM body: MLLM is enabled with
+      // advanced_features.enable_mllm, never mllm.enable. With mllm.enable in the
+      // body (alone or alongside enable_mllm) RTM message.metrics never arrive.
+      assertKeys(props.advanced_features, ['enable_mllm', 'enable_rtm'], `${label} advanced_features`);
+      assert(
+        props.advanced_features.enable_mllm === true && props.advanced_features.enable_rtm === true,
+        `${label} advanced_features should be exactly { enable_mllm: true, enable_rtm: true } (no enable_tools)`,
+      );
+      assertKeys(
+        props.parameters,
+        ['audio_scenario', 'data_channel', 'enable_error_message', 'enable_metrics'],
+        `${label} parameters`,
+      );
+      assert(props.parameters.data_channel === 'rtm' && props.parameters.enable_metrics === true
+        && props.parameters.enable_error_message === true && props.parameters.audio_scenario === 'default',
+        `${label} parameters should be { data_channel: "rtm", enable_metrics: true, enable_error_message: true, audio_scenario: "default" (SDK default) }`);
+
+      const mllm = props.mllm;
+      // gemini-4-live carries the persona.
+      assertKeys(mllm, ['api_key', 'greeting_message', 'params', 'url', 'vendor'], `${label} mllm`);
+      assert(!('enable' in mllm), `${label} must not send mllm.enable (it suppresses RTM message.metrics)`);
+      assert(mllm.vendor === 'gemini', `${label} mllm.vendor should be gemini`);
+      assert(mllm.url === 'https://generativelanguage.googleapis.com', `${label} should use the SDK default Gemini URL`);
+      assert(mllm.api_key === 'fake-google-key', `${label} should send the Google key at mllm.api_key`);
+      const expectedParams = [
+        'instructions', 'model', 'transcribe_agent', 'transcribe_user', 'voice',
+        // Omitted when unset so the model uses its default.
+        ...(selection.thinkingLevel ? ['thinking_level'] : []),
+      ];
+      assertKeys(mllm.params, expectedParams, `${label} mllm.params`);
+      assert(mllm.params.model === selection.model, `${label} should send gemini-4-live`);
+      assert(mllm.params.voice === 'Puck', `${label} should use the SDK default Gemini voice`);
+      assert(mllm.params.transcribe_agent === true && mllm.params.transcribe_user === true,
+        `${label} should keep the transcribe flags that feed the transcript panel`);
+      assert(mllm.greeting_message === EXPECTED_GREETING, `${label} should send the shared greeting at mllm.greeting_message`);
+      assert(mllm.params.instructions === EXPECTED_INSTRUCTIONS,
+        `${label} should send the shared system prompt at mllm.params.instructions`);
+      assert(mllm.params.thinking_level === selection.thinkingLevel,
+        `${label} should send thinking_level only when selected`);
+      assert(AGENT_GREETING === EXPECTED_GREETING && AGENT_INSTRUCTIONS === EXPECTED_INSTRUCTIONS,
+        'lib/agent-persona.ts should keep the persona text shared with the Go and Python recipes');
     }
   } finally {
-    Agent.prototype.createSession = originalCreateSession;
+    globalThis.fetch = originalFetch;
   }
 }
 
@@ -465,13 +533,14 @@ async function verifyStopConversationSuccess() {
       'POST /api/stop-conversation should return success',
     );
     assert(
-      stopUrl.includes('/preview/api/conversational-ai-agent/v2/projects/') &&
+      stopUrl.startsWith(`${PREVIEW_BASE}/v2/projects/`) &&
+        !stopUrl.includes('/preview/api/') &&
         stopUrl.endsWith('/agents/mock-agent-id/leave'),
-      'POST /api/stop-conversation should use the preview endpoint for the requested agent',
+      'POST /api/stop-conversation should use the new preview host for the requested agent',
     );
     assert(
-      featureHeader === 'gemini-live',
-      'POST /api/stop-conversation should send the Gemini preview feature header',
+      featureHeader === 'gemini',
+      'POST /api/stop-conversation should send the Gemini feature header',
     );
     assert(
       authorization.startsWith('agora token='),
@@ -488,6 +557,7 @@ async function main() {
   await verifyChatCompletionsMissingEnv();
   await verifyChatCompletionsInvalidJson();
   await verifyChatCompletionsSseDone();
+  verifyModelConstantsMatchSdk();
   await verifyInviteAgentValidation();
   await verifyInviteAgentSuccess();
   await verifyStopConversationValidation();

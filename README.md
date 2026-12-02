@@ -47,11 +47,11 @@ The pre-call screen has a model picker with three choices:
 
 - Gemini 4 Live (`gemini-4-live`), the default and preselected.
 - Gemini 3.8 Live (`models/gemini-3.8-live`).
-- Gemini 3.8 Live Extended Thinking (`models/gemini-3.8-live-extended-thinking`).
+- Gemini 3.8 Extended Thinking (`models/gemini-3.8-live-extended-thinking`).
 
 The picker sends the choice in the `model` field of `/api/invite-agent`, and the call screen shows which model is running. The default is `DEFAULT_MODEL` in `lib/gemini-4-live.ts`.
 
-A thinking level selector (low, medium or high) shows for Gemini 4 Live and Gemini 3.8 Live Extended Thinking. It is hidden for Gemini 3.8 Live, which has no thinking level, and switching to it clears any level. When no level is set, `thinking_level` is omitted and the model default applies.
+A thinking level slider (Default, Low, Medium or High) shows for Gemini 4 Live and Gemini 3.8 Extended Thinking. It is hidden for Gemini 3.8 Live, which has no thinking level, and switching to it clears any level. When no level is set, `thinking_level` is omitted and the model default applies.
 
 ## Verify
 

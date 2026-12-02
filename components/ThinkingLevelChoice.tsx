@@ -38,10 +38,5 @@ export function ThinkingLevelChoice({
       {STOPS.map((stop, i) =>
         <span key={stop.label} className={i === index ? 'font-medium text-white' : undefined}>{stop.label}</span>)}
     </div>
-    <p className="mt-2 text-xs leading-5 text-muted-foreground">
-      {current.level
-        ? <>Sent as <code>mllm.params.thinking_level</code>. Higher levels reason more before answering.</>
-        : <>Default sends no thinking level, so the model uses its own.</>}
-    </p>
   </div>;
 }

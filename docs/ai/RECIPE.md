@@ -25,7 +25,7 @@ Recipe slug: `agora-gemini-mllm-nextjs`. Use this file to understand, run, adapt
 
 ## Goal
 
-Build or run a Next.js app where a user talks to a voice agent in the browser. The agent is Ada, an Agora developer advocate, running on Agora Conversational AI Engine with the Gemini 4 Live model (`gemini-4-live`). The agent speaks a greeting first, shows a live transcript and connection status, and reports latency metrics. Before the call the user picks a model (Gemini 4 Live by default, Gemini 3.8 Live, or Gemini 3.8 Live Extended Thinking) and can optionally pick a thinking level (low, medium or high) for the models that support one.
+Build or run a Next.js app where a user talks to a voice agent in the browser. The agent is Ada, an Agora developer advocate, running on Agora Conversational AI Engine with the Gemini 4 Live model (`gemini-4-live`). The agent speaks a greeting first, shows a live transcript and connection status, and reports latency metrics. Before the call the user picks a model (Gemini 4 Live by default, Gemini 3.8 Live, or Gemini 3.8 Extended Thinking) and can optionally pick a thinking level (low, medium or high) for the models that support one.
 
 ## Stack and prerequisites
 

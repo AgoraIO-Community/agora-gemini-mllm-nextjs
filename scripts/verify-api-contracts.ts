@@ -445,10 +445,11 @@ function verifyClientModelRequests() {
   assert(MODEL_OPTIONS[0].id === DEFAULT_MODEL, 'the default model should be the first picker option');
   assert(
     JSON.stringify(MODEL_OPTIONS.map((option) => option.label)) ===
-      JSON.stringify(['Gemini 4 Live', 'Gemini 3.8 Live', 'Gemini 3.8 Live Extended Thinking']),
+      JSON.stringify(['Gemini 4 Live', 'Gemini 3.8 Live', 'Gemini 3.8 Extended Thinking']),
     'picker labels should match the documented names',
   );
   assert(modelLabel(GEMINI_38_LIVE_MODEL) === 'Gemini 3.8 Live', 'modelLabel should name the in-call model');
+  assert(modelLabel(GEMINI_38_LIVE_EXTENDED_THINKING_MODEL) === 'Gemini 3.8 Extended Thinking', 'modelLabel should name the in-call model');
 
   for (const model of SUPPORTED_MODELS) {
     const noLevel = buildModelRequestFields(model, undefined);

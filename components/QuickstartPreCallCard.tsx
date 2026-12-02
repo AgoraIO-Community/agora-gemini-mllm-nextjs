@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { ModelChoice } from './ModelChoice';
 import { ThinkingLevelChoice } from './ThinkingLevelChoice';
 import {
-  modelLabel,
   supportsThinkingLevel,
   type SupportedModel,
   type ThinkingLevel,
@@ -42,7 +41,7 @@ export function QuickstartPreCallCard({
         Try Agora&apos;s Voice Agent
       </h1>
       <p className="mt-[14px] text-sm font-medium leading-6 text-muted-foreground">
-        Talk with Ada on {modelLabel(model)}.
+        Pick a Gemini Live model and start talking.
       </p>
 
       <ModelChoice model={model} onModelChange={onModelChange} disabled={isLoading} />

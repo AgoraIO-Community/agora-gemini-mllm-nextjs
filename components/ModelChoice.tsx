@@ -39,7 +39,7 @@ export function ModelChoice({
             'disabled:pointer-events-none disabled:opacity-50',
             selected ? 'bg-primary text-black' : 'text-muted-foreground hover:bg-white/10 hover:text-white',
           )}>
-          {option.shortLabel}
+          {option.label}
         </button>;
       })}
     </div>

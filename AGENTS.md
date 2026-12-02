@@ -1,6 +1,6 @@
 # Agent Development Guide
 
-This guide is for coding agents making changes in `agora-gemini-mllm-nextjs` (recipe slug `agora-gemini-mllm-nextjs`). This repo is conversational only; live translation lives in the separate `agora-gemini-4-live-translate-nextjs` quickstart.
+This guide is for coding agents making changes in `agora-gemini-mllm-nextjs` (recipe slug `agora-gemini-mllm-nextjs`).
 
 ## How to Load
 
@@ -178,7 +178,6 @@ pnpm run build
 - Do not add extra keys to the `/join` body (`idle_timeout`, `enable_tools`, `turn_detection`), and do not override the SDK defaults (`advanced_features.enable_mllm`, URL, voice, `audio_scenario`) and never add `mllm.enable` (it stops RTM `message.metrics` from arriving); the only additions kept are RTM, the `transcribe_*` flags, `enable_metrics`/`enable_error_message` (same as the original recipe), and the greeting, prompt, and optional `thinking_level`. `asr`, `llm`, and `tts` must never appear.
 - Do not replace `RtcTokenBuilder.buildTokenWithRtm` with an RTC-only token builder.
 - Do not hide SDK requirements in side files; all agent-facing guidance belongs in `AGENTS.md`.
-- Do not add live translation (`gemini-4-live-translate`, `translate_to`, `echo_target_language`) here; it belongs in `agora-gemini-4-live-translate-nextjs`.
 
 ## Done Criteria
 

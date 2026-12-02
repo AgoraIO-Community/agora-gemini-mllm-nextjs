@@ -1,6 +1,6 @@
 # agora-gemini-mllm-nextjs — Repo Card
 
-> Gemini 4 Live conversational demo (`gemini-4-live` with an optional thinking level). Live translation has its own quickstart, `agora-gemini-4-live-translate-nextjs`.
+> Gemini 4 Live conversational demo (`gemini-4-live` with an optional thinking level).
 
 ## Identity
 

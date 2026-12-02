@@ -21,13 +21,11 @@ stable_contracts:
 
 # Quickstart Recipe Profile
 
-> Looking for the Gemini 3.8 Live version? It's on the [gemini-live-3.8](https://github.com/AgoraIO-Community/agora-gemini-mllm-nextjs/tree/gemini-live-3.8) branch. This repo tracks the latest Gemini Live MLLM model.
-
 - Slug: `agora-gemini-mllm-nextjs`
 - Name: Gemini 4 Live Voice Agent for Next.js
 - Tracks the latest Gemini Live MLLM model (currently Gemini 4 Live). The Gemini 3.8 Live version is on the [`gemini-live-3.8`](https://github.com/AgoraIO-Community/agora-gemini-mllm-nextjs/tree/gemini-live-3.8) branch.
 
-This repo is a reusable quickstart sample for building browser voice-agent experiences with Agora Conversational AI Engine and the Gemini 4 Live model. Live translation has its own quickstart, `agora-gemini-4-live-translate-nextjs`.
+A reusable quickstart for browser voice agents built on Agora Conversational AI Engine and the Gemini 4 Live model.
 
 ## Recipe Role
 
@@ -41,7 +39,7 @@ This base recipe provides a copyable browser voice-agent starter with:
 
 - browser RTC audio and RTM event transport
 - server-side token, invite, and stop routes
-- one Gemini 4 Live MLLM provider for end-to-end voice (`gemini-4-live`); no separate STT, LLM, or TTS stage
+- one Gemini 4 Live MLLM provider for end-to-end voice (`gemini-4-live`)
 - pre-call thinking-level select, plus in-call, transcript, metrics (latency from `enable_metrics: true`), and connection-status UI
 
 ## Model and SDK Notes

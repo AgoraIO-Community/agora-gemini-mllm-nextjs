@@ -21,9 +21,7 @@ model name; the route sets none of them.
   (`mllm.params.instructions`, the system prompt). No language codes. An optional
   `thinking_level` (`low`, `medium`, `high`) goes to the SDK's `thinkingLevel`
   (`mllm.params.thinking_level`); it is omitted when unset.
-- Any other `model` (including `gemini-4-live-translate`; live translation is the
-  separate `agora-gemini-4-live-translate-nextjs` quickstart) or an unknown
-  thinking level returns `400`.
+- Any other `model` or an unknown thinking level returns `400`.
 
 The route uses `DEFAULT_AGENT_UID`, shared with the browser client. It sends
 the SDK's GA Gemini MLLM `/join` body, identical to `models/gemini-3.8-live`

@@ -43,7 +43,7 @@ export async function POST(request: Request) {
     }
 
     // A stateless stop must reach the same endpoint the agent was started on;
-    // the SDK's createPreviewRoute supplies the host and header for Gemini 4 Live, and the standard client covers the 3.8 models.
+    // the SDK's createPreviewRoute supplies the host and header for the preview models (Gemini Live 1, Gemini Live Duplex 1 and Gemini 4 Live), and the standard client covers the 3.8 models.
     const client = new AgoraClient({
       area: Area.US,
       appId,

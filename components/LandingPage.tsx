@@ -19,7 +19,7 @@ import {
   resolveThinkingLevel,
   type SupportedModel,
   type ThinkingLevel,
-} from '@/lib/gemini-4-live';
+} from '@/lib/gemini-live-models';
 
 // Dynamically import the ConversationComponent with ssr disabled
 const ConversationComponent = dynamic(() => import('./ConversationComponent'), {

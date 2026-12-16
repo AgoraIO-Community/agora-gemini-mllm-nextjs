@@ -9,7 +9,7 @@ import {
   supportsThinkingLevel,
   type SupportedModel,
   type ThinkingLevel,
-} from '@/lib/gemini-4-live';
+} from '@/lib/gemini-live-models';
 
 type QuickstartPreCallCardProps = {
   isLoading: boolean;

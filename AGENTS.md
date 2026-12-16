@@ -29,9 +29,9 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - Messaging: `agora-rtm` for transcripts, agent state, metrics, and error events
 - Toolkit core: `agora-agent-client-toolkit` for `AgoraVoiceAI`, transcript helpers, and turn status
 - UI components: `agora-agent-uikit` for visualizer, transcript, and mic controls
-- Server SDK: `agora-agents` for managed agent session startup. pinned to the published release `2.16.1`.
+- Server SDK: `agora-agents` for managed agent session startup. currently a temporary local `file:` dependency on an unpublished 2.19.0 build (see `package.json`).
 - API routes: token generation, agent invite, chat, and stop routes live in `app/api`
-- Agent config: the demo defaults to `gemini-4-live`; the request's `model` field can also select `models/gemini-3.8-live` or `models/gemini-3.8-live-extended-thinking` (default in `DEFAULT_MODEL`, `lib/gemini-4-live.ts`). The pre-call UI has a model dropdown (`MODEL_OPTIONS`, a custom listbox in `components/ModelSelect.tsx`: Gemini 4 Live preselected, Gemini 3.8 Live, Gemini 3.8 Extended Thinking) and the in-call pipeline chip shows the running model. It shows a thinking-level step slider (Default, Low, Medium, High) for Gemini 4 Live and 3.8 Extended Thinking, hides it for plain 3.8 and clears the level on switching to it; the client builds the request with `buildModelRequestFields`. The route passes it as `thinkingLevel` -> `mllm.params.thinking_level` and omits it for Default. The route sends the greeting (`greetingMessage` -> `mllm.greeting_message`) and system prompt (`instructions` -> `mllm.params.instructions`) from `lib/agent-persona.ts`. The route maps the model to `GeminiLiveModels.Live4` / `Live38` / `Live38ExtendedThinking`; a thinking level is rejected for plain 3.8; the model follows the SDK's GA Gemini MLLM path, so the SDK supplies `advanced_features.enable_mllm` (never `mllm.enable`, which suppresses RTM `message.metrics`), the default URL, `Puck` voice, and audio scenario, and picks the endpoint from the model name. GOOGLE_API_KEY is required.
+- Agent config: the demo defaults to Gemini Live Duplex 1 (`models/gemini-live-duplex-1`, English only); the request's `model` field can also select `models/gemini-live-1` (Gemini Live 1), `gemini-4-live`, `models/gemini-3.8-live` or `models/gemini-3.8-live-extended-thinking` (default in `DEFAULT_MODEL`, `lib/gemini-live-models.ts`). The pre-call UI has a model dropdown (`MODEL_OPTIONS`, a custom listbox in `components/ModelSelect.tsx`: Gemini Live Duplex 1 preselected, Gemini Live 1, Gemini 4 Live, Gemini 3.8 Live, Gemini 3.8 Extended Thinking) and the in-call pipeline chip shows the running model. It shows a thinking-level step slider (Default, Low, Medium, High) for every model except plain 3.8, hides it for plain 3.8 and clears the level on switching to it; the client builds the request with `buildModelRequestFields`. The route passes it as `thinkingLevel` -> `mllm.params.thinking_level` and omits it for Default. The route sends the greeting (`greetingMessage` -> `mllm.greeting_message`) and system prompt (`instructions` -> `mllm.params.instructions`) from `lib/agent-persona.ts`. The route maps the model to `GeminiLiveDuplexModels.LiveDuplex1` (via `GeminiLiveDuplex`) / `GeminiLiveModels.Live1` / `Live4` / `Live38` / `Live38ExtendedThinking`; a thinking level is rejected for plain 3.8; `models/gemini-live-duplex-1` is built with `GeminiLiveDuplex` (vendor `gemini_duplex`, SDK-supplied Interactions URL and server VAD) and the other models with `GeminiLive`; the GeminiLive models follow the SDK's GA Gemini MLLM path, so the SDK supplies `advanced_features.enable_mllm` (never `mllm.enable`, which suppresses RTM `message.metrics`), the default URL, `Puck` voice, and audio scenario, and picks the endpoint from the model name. GOOGLE_API_KEY is required.
 
 ## Supported Modes
 
@@ -66,7 +66,7 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - `components/QuickstartTranscriptPanel.tsx`: live transcript rail.
 - `lib/agora.ts`: shared agent UID defaults.
 - `lib/agent-persona.ts`: greeting and system prompt for all supported models (text shared with the Go and Python recipes).
-- `lib/gemini-4-live.ts`: client-safe model IDs, default model and thinking levels (must not import `agora-agents`).
+- `lib/gemini-live-models.ts`: client-safe model IDs, default model and thinking levels (must not import `agora-agents`).
 - `components/ModelSelect.tsx`: pre-call model picker (custom dropdown listbox with a name and hint per option).
 - `components/ThinkingLevelChoice.tsx`: pre-call thinking-level step slider (hidden for plain 3.8).
 - `lib/conversation.ts`: transcript normalization and visualizer state mapping.
@@ -134,7 +134,7 @@ useEffect(() => {
 - Keep transcript UID remapping aligned with the toolkit sentinel behavior.
 - Require GOOGLE_API_KEY for Gemini MLLM sessions.
 - Never hand-roll endpoint URLs, voices, or `agora-feature` headers; let the SDK route the model.
-- Validate `thinking_level` (`low`/`medium`/`high`, omitted when unset) server-side; reject anything else, any `model` outside the three supported ones, and a thinking level with `models/gemini-3.8-live`, with `400`.
+- Validate `thinking_level` (`low`/`medium`/`high`, omitted when unset) server-side; reject anything else, any `model` outside the five supported ones, and a thinking level with `models/gemini-3.8-live`, with `400`.
 - Keep README, AGENTS, and `docs/ai/` aligned with implementation changes.
 
 ## Commands

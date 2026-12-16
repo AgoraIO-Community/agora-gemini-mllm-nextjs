@@ -1,6 +1,6 @@
 'use client';
 
-import { modelLabel, type SupportedModel } from '@/lib/gemini-4-live';
+import { modelLabel, type SupportedModel } from '@/lib/gemini-live-models';
 
 export type QuickstartAgentMetric = {
   type: string;

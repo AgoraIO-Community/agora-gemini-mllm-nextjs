@@ -32,6 +32,10 @@ async function main() {
 
   // Starts real agents and incurs usage: run only when live testing is intended.
   for (const [model, extra] of [
+    ['models/gemini-live-duplex-1', {}],
+    ['models/gemini-live-duplex-1', { thinking_level: 'low' }],
+    ['models/gemini-live-1', {}],
+    ['models/gemini-live-1', { thinking_level: 'high' }],
     ['gemini-4-live', {}],
     ['gemini-4-live', { thinking_level: 'high' }],
     ['models/gemini-3.8-live', {}],

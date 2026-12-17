@@ -4,6 +4,7 @@ import {
   Area,
   AgoraClient,
   GeminiLive,
+  GeminiLiveDuplex,
   GeminiLiveModels,
   GeminiThinkingLevels,
   type GeminiThinkingLevel,
@@ -13,13 +14,15 @@ import { DEFAULT_AGENT_UID } from '@/lib/agora';
 import { AGENT_GREETING, AGENT_INSTRUCTIONS } from '@/lib/agent-persona';
 import {
   DEFAULT_MODEL,
+  GEMINI_LIVE_1_MODEL,
+  GEMINI_LIVE_DUPLEX_1_MODEL,
   GEMINI_4_LIVE_MODEL,
   GEMINI_38_LIVE_MODEL,
   GEMINI_38_LIVE_EXTENDED_THINKING_MODEL,
   SUPPORTED_MODELS,
   isSupportedModel,
   supportsThinkingLevel,
-} from '@/lib/gemini-4-live';
+} from '@/lib/gemini-live-models';
 
 function isSupportedThinkingLevel(value: unknown): value is GeminiThinkingLevel {
   return typeof value === 'string' && (GeminiThinkingLevels as readonly string[]).includes(value);
@@ -28,14 +31,18 @@ function isSupportedThinkingLevel(value: unknown): value is GeminiThinkingLevel 
 // agentUid identifies the AI in the RTC channel — must match the client default.
 const agentUid = String(DEFAULT_AGENT_UID);
 
-// gemini-4-live is the default. models/gemini-3.8-live and
+// Gemini Live Duplex 1 is the default. Gemini Live 1 (GeminiLiveModels.Live1),
+// gemini-4-live, models/gemini-3.8-live and
 // models/gemini-3.8-live-extended-thinking are also accepted through the
-// request's `model` field. All three follow the GA Gemini MLLM path: the SDK
+// request's `model` field. Duplex 1 uses the separate GeminiLiveDuplex vendor
+// (vendor gemini_duplex, Interactions URL, server VAD, all set by the SDK).
+// The other four follow the GA Gemini MLLM path: the SDK
 // sends the same body shape (advanced_features.enable_mllm, never mllm.enable,
 // which suppresses RTM message.metrics; default URL and voice, default audio
 // scenario) and picks the endpoint from the model name alone. The route never
 // sets a URL, voice, or header itself.
 const SDK_MODELS = {
+  [GEMINI_LIVE_1_MODEL]: GeminiLiveModels.Live1,
   [GEMINI_4_LIVE_MODEL]: GeminiLiveModels.Live4,
   [GEMINI_38_LIVE_MODEL]: GeminiLiveModels.Live38,
   [GEMINI_38_LIVE_EXTENDED_THINKING_MODEL]: GeminiLiveModels.Live38ExtendedThinking,
@@ -109,7 +116,8 @@ export async function POST(request: NextRequest) {
     // (`mllm.greeting_message`), so the agent speaks first, and the optional
     // thinking level (`mllm.params.thinking_level`, omitted when unset). The
     // route adds no language code, VAD override, idle timeout, or failure
-    // message. The persona goes on the vendor: agent-level `instructions`
+    // message, so Gemini Live Duplex 1 (English only, server VAD only, no text
+    // input or history, prebuilt voices only) gets no setting it does not support. The persona goes on the vendor: agent-level `instructions`
     // applies only to the cascading pipeline.
     const agent = new Agent({
       client,
@@ -123,18 +131,25 @@ export async function POST(request: NextRequest) {
     })
       .withAdvancedFeatures({ enable_rtm: true })
       .withMllm(
-        new GeminiLive({
-          apiKey: requireEnv('GOOGLE_API_KEY'),
-          model: SDK_MODELS[selectedModel],
-          // Persona (see lib/agent-persona.ts).
-          instructions: AGENT_INSTRUCTIONS,
-          greetingMessage: AGENT_GREETING,
-          ...(thinking_level !== undefined && { thinkingLevel: thinking_level }),
-          // MLLM has no ASR stage, so these flags are the only source of
-          // transcript events for the browser transcript panel.
-          transcribeAgent: true,
-          transcribeUser: true,
-        }),
+        selectedModel === GEMINI_LIVE_DUPLEX_1_MODEL
+          ? new GeminiLiveDuplex({
+              apiKey: requireEnv('GOOGLE_API_KEY'),
+              instructions: AGENT_INSTRUCTIONS,
+              greetingMessage: AGENT_GREETING,
+              ...(thinking_level !== undefined && { thinkingLevel: thinking_level }),
+            })
+          : new GeminiLive({
+            apiKey: requireEnv('GOOGLE_API_KEY'),
+            model: SDK_MODELS[selectedModel],
+            // Persona (see lib/agent-persona.ts).
+            instructions: AGENT_INSTRUCTIONS,
+            greetingMessage: AGENT_GREETING,
+            ...(thinking_level !== undefined && { thinkingLevel: thinking_level }),
+            // MLLM has no ASR stage, so these flags are the only source of
+            // transcript events for the browser transcript panel.
+            transcribeAgent: true,
+            transcribeUser: true,
+          }),
       );
 
     // remoteUids restricts the agent to only process audio from this user

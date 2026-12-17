@@ -4,7 +4,7 @@ import {
   THINKING_LEVEL_LABELS,
   THINKING_LEVELS,
   type ThinkingLevel,
-} from '@/lib/gemini-4-live';
+} from '@/lib/gemini-live-models';
 
 // Four stops: Default (nothing sent) then each thinking level.
 const STOPS: ReadonlyArray<{ level: ThinkingLevel | undefined; label: string }> = [

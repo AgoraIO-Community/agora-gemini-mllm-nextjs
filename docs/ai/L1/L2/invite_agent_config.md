@@ -1,4 +1,4 @@
-# Gemini 4 Live Invite Config
+# Gemini Live Invite Config
 
 Read this when changing the Next.js demo's voice model, thinking level, or invite flow.
 
@@ -8,9 +8,10 @@ thinking_level? }` and reads only `NEXT_PUBLIC_AGORA_APP_ID`,
 constructs `AgoraClient` and an `Agent` with one `GeminiLive` provider. There is
 no separate STT, LLM, or TTS stage.
 
-The request model is `gemini-4-live` (the default), `models/gemini-3.8-live` or
-`models/gemini-3.8-live-extended-thinking`, mapped to `GeminiLiveModels.Live4` /
-`Live38` / `Live38ExtendedThinking`. Other values return `400`, and a thinking
+The request model is `models/gemini-live-duplex-1` (Gemini Live Duplex 1, the default), `models/gemini-live-1`
+(Gemini Live 1), `gemini-4-live`, `models/gemini-3.8-live` or
+`models/gemini-3.8-live-extended-thinking`, mapped to `GeminiLiveDuplexModels.LiveDuplex1` /
+`GeminiLiveModels.Live1` / `Live4` / `Live38` / `Live38ExtendedThinking`. Gemini Live Duplex 1 is not a `GeminiLive` model: the route builds it with the SDK's `GeminiLiveDuplex` class (`GeminiLiveDuplexModels.LiveDuplex1`, vendor `gemini_duplex`), which sets the model ID, the Interactions URL and `turn_detection: { mode: "server_vad" }` itself. Other values return `400`, and a thinking
 level is rejected for plain 3.8. It follows the SDK's GA Gemini MLLM path: the SDK supplies
 `advanced_features.enable_mllm` (never `mllm.enable`), the URL
 (`https://generativelanguage.googleapis.com`), the `Puck` voice, the default
@@ -23,11 +24,15 @@ model name; the route sets none of them.
   (`mllm.params.instructions`, the system prompt). No language codes. An optional
   `thinking_level` (`low`, `medium`, `high`) goes to the SDK's `thinkingLevel`
   (`mllm.params.thinking_level`); it is omitted when unset.
+- Gemini Live Duplex 1 is English only, server VAD only, with no history or text
+  input and prebuilt voices only, so the route sends no setting it does not support
+  for it. `greetingMessage` is sent for every model.
 - Any other `model` or an unknown thinking level returns `400`.
 
 The route uses `DEFAULT_AGENT_UID`, shared with the browser client. It sends
-the SDK's GA Gemini MLLM `/join` body, identical for all three models
-apart from the model:
+the SDK's GA Gemini MLLM `/join` body, identical for the `GeminiLive` models
+apart from the model. For `models/gemini-live-duplex-1` (vendor `gemini_duplex`) `mllm.url` is the Interactions URL
+(`wss://generativelanguage.googleapis.com/v1beta/interactions/live`), `mllm.turn_detection` is `{ mode: "server_vad" }`, and `params` holds only `model`, `instructions` and `thinking_level` when selected (no `voice` or `transcribe_*`):
 
 - `properties`: `advanced_features` `{ enable_mllm: true, enable_rtm: true }`,
   `agent_rtc_uid`, `channel`, `mllm`, `parameters` `{ audio_scenario: "default", data_channel: "rtm", enable_metrics: true, enable_error_message: true }`,

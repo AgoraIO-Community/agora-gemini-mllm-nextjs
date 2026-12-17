@@ -7,7 +7,7 @@
 ```text
 app/                 Next.js routes + API handlers
 components/          Client UI and RTC/RTM lifecycle
-lib/                 Shared constants (incl. gemini-4-live.ts model IDs, default and thinking levels) and transcript helpers
+lib/                 Shared constants (incl. gemini-live-models.ts model IDs, default and thinking levels) and transcript helpers
 scripts/             Verification and doctor helpers
 docs/                Human-oriented guides
 docs/ai/             Progressive disclosure docs (this system)
@@ -45,7 +45,7 @@ types/               Shared TypeScript route/component contracts
 
 - Change agent greeting/prompt text -> `lib/agent-persona.ts`.
 - Change agent model/VAD -> `app/api/invite-agent/route.ts`.
-- Change the default model or the dropdown options -> `lib/gemini-4-live.ts` (`DEFAULT_MODEL`, `MODEL_OPTIONS`) and `components/ModelSelect.tsx`.
+- Change the default model or the dropdown options -> `lib/gemini-live-models.ts` (`DEFAULT_MODEL`, `MODEL_OPTIONS`) and `components/ModelSelect.tsx`.
 - Change token policy/channel naming -> `app/api/generate-agora-token/route.ts`.
 - Change transcript mapping behavior -> `lib/conversation.ts` + `components/ConversationComponent.tsx`.
 - Change session bootstrap UX -> `components/LandingPage.tsx`.

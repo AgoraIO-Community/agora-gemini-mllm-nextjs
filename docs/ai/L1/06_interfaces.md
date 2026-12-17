@@ -24,7 +24,7 @@ Failure response: `{ "error": string, "details"?: string }` with `500`.
 Body (`ClientStartRequest`):
 
 ```json
-{ "requester_id": "1234", "channel_name": "ai-conversation-...", "model": "gemini-4-live", "thinking_level": "high" }
+{ "requester_id": "1234", "channel_name": "ai-conversation-...", "model": "models/gemini-live-duplex-1", "thinking_level": "high" }
 ```
 
 Success (`AgentResponse`):
@@ -33,7 +33,7 @@ Success (`AgentResponse`):
 { "agent_id": "...", "create_ts": 1710000000, "state": "RUNNING" }
 ```
 
-`model` is optional and defaults to `gemini-4-live`. It may also be `models/gemini-3.8-live` or `models/gemini-3.8-live-extended-thinking`; anything else returns `400`. `thinking_level` is rejected for `models/gemini-3.8-live`.
+`model` is optional and defaults to `models/gemini-live-duplex-1` (Gemini Live Duplex 1). It may also be `models/gemini-live-1`, `gemini-4-live`, `models/gemini-3.8-live` or `models/gemini-3.8-live-extended-thinking`; anything else returns `400`. `thinking_level` is rejected for `models/gemini-3.8-live`.
 `thinking_level` (`low`, `medium`, `high`) is optional; when omitted, no
 `thinking_level` is sent (model default). The SDK routes the model to the
 correct endpoint automatically. Validation failures return `400`;
@@ -68,7 +68,7 @@ Optional and behavior-affecting:
 
 The agent UID is a constant in the demo. The route sends the greeting
 (`mllm.greeting_message`) and system prompt (`mllm.params.instructions`) from `lib/agent-persona.ts`.
-The model and thinking level are selected in the pre-call UI. The client builds the `model` and `thinking_level` fields with `buildModelRequestFields` in `lib/gemini-4-live.ts`, which drops the level for `models/gemini-3.8-live`.
+The model and thinking level are selected in the pre-call UI. The client builds the `model` and `thinking_level` fields with `buildModelRequestFields` in `lib/gemini-live-models.ts`, which drops the level for `models/gemini-3.8-live`.
 
 ## Test Coverage for Interfaces
 

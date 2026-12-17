@@ -1,6 +1,8 @@
-import { GeminiLiveModels, GeminiThinkingLevels } from 'agora-agents';
+import { GeminiLiveDuplexModels, GeminiLiveModels, GeminiThinkingLevels } from 'agora-agents';
 import {
   DEFAULT_MODEL,
+  GEMINI_LIVE_1_MODEL,
+  GEMINI_LIVE_DUPLEX_1_MODEL,
   GEMINI_4_LIVE_MODEL,
   GEMINI_38_LIVE_MODEL,
   GEMINI_38_LIVE_EXTENDED_THINKING_MODEL,
@@ -11,7 +13,7 @@ import {
   modelLabel,
   resolveThinkingLevel,
   supportsThinkingLevel,
-} from '../lib/gemini-4-live';
+} from '../lib/gemini-live-models';
 import { AGENT_GREETING, AGENT_INSTRUCTIONS } from '../lib/agent-persona';
 import { RtcTokenBuilder } from 'agora-token';
 import { NextRequest } from 'next/server';
@@ -144,6 +146,7 @@ async function verifyInviteAgentValidation() {
     // Plain 3.8 has no thinking level.
     ...THINKING_LEVELS.map((level) => ({ model: 'models/gemini-3.8-live', thinking_level: level })),
     ...['', 'none', 'minimal', 'HIGH', 'max', 1, true, null].map((level) => ({ model: 'gemini-4-live', thinking_level: level })),
+    ...['models/gemini-live-1', 'models/gemini-live-duplex-1'].flatMap((model) => ['', 'none', 'HIGH', 1, null].map((level) => ({ model, thinking_level: level }))),
     ...['', 'none', 'HIGH', 1].map((level) => ({ model: 'models/gemini-3.8-live-extended-thinking', thinking_level: level })),
     ...['', 'none', 'minimal', 'HIGH', 'max', 1, true, null].map((level) => ({ thinking_level: level })),
   ] as Array<Record<string, unknown>>) {
@@ -169,13 +172,15 @@ async function verifyInviteAgentValidation() {
 }
 
 function verifyModelConstantsMatchSdk() {
+  assert(GEMINI_LIVE_1_MODEL === GeminiLiveModels.Live1, 'Gemini Live 1 ID should match the SDK');
+  assert(GEMINI_LIVE_DUPLEX_1_MODEL === GeminiLiveDuplexModels.LiveDuplex1, 'Gemini Live Duplex 1 ID should match the SDK');
   assert(GEMINI_4_LIVE_MODEL === GeminiLiveModels.Live4, 'gemini-4-live ID should match the SDK');
   assert(GEMINI_38_LIVE_MODEL === GeminiLiveModels.Live38, 'gemini-3.8-live ID should match the SDK');
   assert(
     GEMINI_38_LIVE_EXTENDED_THINKING_MODEL === GeminiLiveModels.Live38ExtendedThinking,
     'gemini-3.8-live-extended-thinking ID should match the SDK',
   );
-  assert(DEFAULT_MODEL === GEMINI_4_LIVE_MODEL, 'gemini-4-live should be the default model');
+  assert(DEFAULT_MODEL === GEMINI_LIVE_DUPLEX_1_MODEL, 'Gemini Live Duplex 1 should be the default model');
   assert(
     JSON.stringify(THINKING_LEVELS) === JSON.stringify(GeminiThinkingLevels),
     'thinking levels should match the SDK GeminiThinkingLevels',
@@ -226,9 +231,13 @@ async function verifyInviteAgentSuccess() {
 
   try {
     for (const selection of [
-      { body: {}, model: 'gemini-4-live' },
+      { body: {}, model: 'models/gemini-live-duplex-1' },
+      { body: { model: 'models/gemini-live-1' }, model: 'models/gemini-live-1' },
+      { body: { model: 'models/gemini-live-1', thinking_level: 'high' }, model: 'models/gemini-live-1', thinkingLevel: 'high' },
+      { body: { model: 'models/gemini-live-duplex-1' }, model: 'models/gemini-live-duplex-1' },
+      { body: { model: 'models/gemini-live-duplex-1', thinking_level: 'low' }, model: 'models/gemini-live-duplex-1', thinkingLevel: 'low' },
       { body: { model: 'gemini-4-live' }, model: 'gemini-4-live' },
-      { body: { thinking_level: 'low' }, model: 'gemini-4-live', thinkingLevel: 'low' },
+      { body: { thinking_level: 'low' }, model: 'models/gemini-live-duplex-1', thinkingLevel: 'low' },
       { body: { model: 'gemini-4-live', thinking_level: 'medium' }, model: 'gemini-4-live', thinkingLevel: 'medium' },
       { body: { model: 'gemini-4-live', thinking_level: 'high' }, model: 'gemini-4-live', thinkingLevel: 'high' },
       { body: { model: 'models/gemini-3.8-live' }, model: 'models/gemini-3.8-live' },
@@ -249,10 +258,10 @@ async function verifyInviteAgentSuccess() {
       assert(body.agent_id === 'mock-agent-id', `${label} should return the started agent id`);
       assert(body.state === 'RUNNING', `${label} should return RUNNING state`);
 
-      // Host and gate: the SDK routes by model name. gemini-4-live uses the
+      // Host and gate: the SDK routes by model name. the preview-host models (models/gemini-live-1, models/gemini-live-duplex-1, gemini-4-live) use the
       // preview host with the gemini feature header; the 3.8 models use the
       // GA host with no feature header. The route sets neither itself.
-      const isGa = selection.model !== 'gemini-4-live';
+      const isGa = selection.model.startsWith('models/gemini-3.8');
       const expectedBase = isGa ? GA_BASE : PREVIEW_BASE;
       assert(
         joinUrl === `${expectedBase}/v2/projects/${process.env.NEXT_PUBLIC_AGORA_APP_ID}/join`,
@@ -301,23 +310,41 @@ async function verifyInviteAgentSuccess() {
         `${label} parameters should be { data_channel: "rtm", enable_metrics: true, enable_error_message: true, audio_scenario: "default" (SDK default) }`);
 
       const mllm = props.mllm;
+      const isDuplex = selection.model === 'models/gemini-live-duplex-1';
       // Every supported model carries the persona.
-      assertKeys(mllm, ['api_key', 'greeting_message', 'params', 'url', 'vendor'], `${label} mllm`);
       assert(!('enable' in mllm), `${label} must not send mllm.enable (it suppresses RTM message.metrics)`);
-      assert(mllm.vendor === 'gemini', `${label} mllm.vendor should be gemini`);
-      assert(mllm.url === 'https://generativelanguage.googleapis.com', `${label} should use the SDK default Gemini URL`);
       assert(mllm.api_key === 'fake-google-key', `${label} should send the Google key at mllm.api_key`);
-      const expectedParams = [
-        'instructions', 'model', 'transcribe_agent', 'transcribe_user', 'voice',
-        // Omitted when unset so the model uses its default.
-        ...(selection.thinkingLevel ? ['thinking_level'] : []),
-      ];
-      assertKeys(mllm.params, expectedParams, `${label} mllm.params`);
       assert(mllm.params.model === selection.model, `${label} should send the selected model`);
-      assert(mllm.params.voice === 'Puck', `${label} should use the SDK default Gemini voice`);
-      assert(mllm.params.transcribe_agent === true && mllm.params.transcribe_user === true,
-        `${label} should keep the transcribe flags that feed the transcript panel`);
-      assert(mllm.greeting_message === EXPECTED_GREETING, `${label} should send the shared greeting at mllm.greeting_message`);
+      assert(mllm.greeting_message === EXPECTED_GREETING,
+        `${label} should send the shared greeting at mllm.greeting_message (every model, including Duplex 1)`);
+      if (isDuplex) {
+        // Gemini Live Duplex 1 uses the gemini_duplex vendor: Interactions URL,
+        // server VAD always sent. English only, prebuilt voices only, no history
+        // or text input, so the recipe sets no voice, language, or Google Search.
+        assertKeys(mllm, ['api_key', 'greeting_message', 'params', 'turn_detection', 'url', 'vendor'], `${label} mllm`);
+        assert(mllm.vendor === 'gemini_duplex', `${label} mllm.vendor should be gemini_duplex`);
+        assert(mllm.url === 'wss://generativelanguage.googleapis.com/v1beta/interactions/live',
+          `${label} should use the Interactions URL`);
+        assert(mllm.turn_detection?.mode === 'server_vad' && Object.keys(mllm.turn_detection).length === 1,
+          `${label} should send turn_detection { mode: "server_vad" } only`);
+        assertKeys(mllm.params, ['instructions', 'model', ...(selection.thinkingLevel ? ['thinking_level'] : [])], `${label} mllm.params`);
+      } else {
+        assertKeys(mllm, ['api_key', 'greeting_message', 'params', 'url', 'vendor'], `${label} mllm`);
+        assert(mllm.vendor === 'gemini', `${label} mllm.vendor should be gemini`);
+        assert(mllm.url === 'https://generativelanguage.googleapis.com', `${label} should use the SDK default Gemini URL`);
+        assertKeys(mllm.params, [
+          'instructions', 'model', 'transcribe_agent', 'transcribe_user', 'voice',
+          // Omitted when unset so the model uses its default.
+          ...(selection.thinkingLevel ? ['thinking_level'] : []),
+        ], `${label} mllm.params`);
+        assert(mllm.params.voice === 'Puck', `${label} should use the SDK default Gemini voice`);
+        assert(mllm.params.transcribe_agent === true && mllm.params.transcribe_user === true,
+          `${label} should keep the transcribe flags that feed the transcript panel`);
+        assert(!('turn_detection' in mllm), `${label} must not send turn_detection`);
+      }
+      for (const key of ['input_modalities', 'output_modalities', 'language_codes', 'language', 'google_search', 'failure_message']) {
+        assert(!(key in mllm) && !(key in mllm.params), `${label} must not send ${key}`);
+      }
       assert(mllm.params.instructions === EXPECTED_INSTRUCTIONS,
         `${label} should send the shared system prompt at mllm.params.instructions`);
       assert(mllm.params.thinking_level === selection.thinkingLevel,
@@ -445,18 +472,22 @@ function verifyClientModelRequests() {
   assert(MODEL_OPTIONS[0].id === DEFAULT_MODEL, 'the default model should be the first picker option');
   assert(
     JSON.stringify(MODEL_OPTIONS.map((option) => option.label)) ===
-      JSON.stringify(['Gemini 4 Live', 'Gemini 3.8 Live', 'Gemini 3.8 Extended Thinking']),
+      JSON.stringify(['Gemini Live Duplex 1', 'Gemini Live 1', 'Gemini 4 Live', 'Gemini 3.8 Live', 'Gemini 3.8 Extended Thinking']),
     'picker labels should match the documented names',
   );
   assert(
     JSON.stringify(MODEL_OPTIONS.map((option) => option.hint)) ===
       JSON.stringify([
-        'Default · thinking level optional',
+        'Default · English only · thinking level optional',
+        'Thinking level optional',
+        'Thinking level optional',
         'Previous generation',
         'Previous generation · thinking level optional',
       ]),
     'dropdown hints should match the documented text',
   );
+  assert(modelLabel(GEMINI_LIVE_1_MODEL) === 'Gemini Live 1', 'modelLabel should name Gemini Live 1');
+  assert(modelLabel(GEMINI_LIVE_DUPLEX_1_MODEL) === 'Gemini Live Duplex 1', 'modelLabel should name Gemini Live Duplex 1');
   assert(modelLabel(GEMINI_38_LIVE_MODEL) === 'Gemini 3.8 Live', 'modelLabel should name the in-call model');
   assert(modelLabel(GEMINI_38_LIVE_EXTENDED_THINKING_MODEL) === 'Gemini 3.8 Extended Thinking', 'modelLabel should name the in-call model');
 

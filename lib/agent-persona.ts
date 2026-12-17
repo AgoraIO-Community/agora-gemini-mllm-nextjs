@@ -1,4 +1,4 @@
-// Agent persona for gemini-4-live.
+// Agent persona for the Gemini Live models.
 // Edit these two strings to change what the agent says first and how it behaves.
 // The same text ships in the Go and Python versions of this recipe.
 

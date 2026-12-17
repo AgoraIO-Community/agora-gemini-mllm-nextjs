@@ -45,15 +45,17 @@ The prompt, greeting and model settings are in `lib/agent-persona.ts` and `app/a
 
 The pre-call screen has a model dropdown with five choices:
 
-- Gemini Live Duplex 1 (`models/gemini-live-duplex-1`), English only, the default and preselected.
-- Gemini Live 1 (`models/gemini-live-1`).
-- Gemini 4 Live (`gemini-4-live`).
-- Gemini 3.8 Live (`models/gemini-3.8-live`).
-- Gemini 3.8 Extended Thinking (`models/gemini-3.8-live-extended-thinking`).
+| Model | Model ID | SDK class | Thinking level | Notes |
+|---|---|---|---|---|
+| **Gemini Live Duplex 1** (default) | `models/gemini-live-duplex-1` | `GeminiLiveDuplex` | Optional | Full-duplex. English (en-US) only, server VAD only, no conversation history or text input, prebuilt voices only. |
+| Gemini Live 1 | `models/gemini-live-1` | `GeminiLive` | Optional | |
+| Gemini 4 Live | `gemini-4-live` | `GeminiLive` | Optional | |
+| Gemini 3.8 Live | `models/gemini-3.8-live` | `GeminiLive` | Not supported | A thinking level returns 400. |
+| Gemini 3.8 Extended Thinking | `models/gemini-3.8-live-extended-thinking` | `GeminiLive` | Optional | |
 
-The dropdown sends the choice in the `model` field of `/api/invite-agent`, and the call screen shows which model is running. The route reads the Gemini Live 1 and Live Duplex 1 IDs from the SDK constants (`GeminiLiveModels.Live1`, `GeminiLiveDuplexModels.LiveDuplex1`). Gemini Live Duplex 1 uses the SDK's separate `GeminiLiveDuplex` vendor (`gemini_duplex`) rather than `GeminiLive`.
+Gemini Live Duplex 1 and Gemini Live 1 need `agora-agents` 2.20.0 or later. The SDK also supports `gemini-4-live-translate` for speech translation; this demo is conversational and does not offer it.
 
-Gemini Live Duplex 1 (`models/gemini-live-duplex-1`) is English (en-US) only, server VAD only, takes no conversation history or text input, and uses prebuilt voices only. The recipe sends none of those settings. The default is `DEFAULT_MODEL` in `lib/gemini-live-models.ts`.
+The dropdown sends the choice in the `model` field of `/api/invite-agent`, and the call screen shows which model is running. The route reads the Gemini Live 1 and Live Duplex 1 IDs from the SDK constants (`GeminiLiveModels.Live1`, `GeminiLiveDuplexModels.LiveDuplex1`). Gemini Live Duplex 1 uses the SDK's separate `GeminiLiveDuplex` vendor (`gemini_duplex`) and the recipe sends none of the unsupported settings. The default is `DEFAULT_MODEL` in `lib/gemini-live-models.ts`.
 
 A thinking level slider (Default, Low, Medium or High) shows for Gemini Live Duplex 1, Gemini Live 1, Gemini 4 Live and Gemini 3.8 Extended Thinking. It is hidden for Gemini 3.8 Live, which has no thinking level, and switching to it clears any level. When no level is set, `thinking_level` is omitted and the model default applies.
 

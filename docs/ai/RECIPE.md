@@ -31,7 +31,7 @@ Build or run a Next.js app where a user talks to a voice agent in the browser. T
 
 - Node.js 22 or newer (`engines.node` is `>=22`, `.nvmrc` is `24`) and pnpm.
 - Next.js 16 (App Router), React 19, TypeScript.
-- Agora SDKs: `agora-agents` `2.19.0` (server, builds and starts the agent; temporarily a local `file:` to an unpublished build, see `package.json`), `agora-agent-client-toolkit` `2.10.0`, `agora-agent-uikit` `1.1.0`, `agora-rtc-sdk-ng`, `agora-rtc-react`, `agora-rtm`, `agora-token`.
+- Agora SDKs: `agora-agents` `2.20.0` (server, builds and starts the agent), `agora-agent-client-toolkit` `2.10.0`, `agora-agent-uikit` `1.1.0`, `agora-rtc-sdk-ng`, `agora-rtc-react`, `agora-rtm`, `agora-token`.
 - An Agora project with an App ID and App Certificate, from [Agora Console](https://console.agora.io/).
 - A Google API key with access to the Gemini Live models.
 

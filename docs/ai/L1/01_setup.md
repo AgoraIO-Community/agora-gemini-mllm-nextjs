@@ -32,8 +32,6 @@ agora project doctor --deep
 
 The agent UID is a constant in demo code. The agent speaks the greeting from `lib/agent-persona.ts` first. The pre-call UI has a model dropdown (Gemini Live Duplex 1 by default, Gemini Live 1, Gemini 4 Live, Gemini 3.8 Live, Gemini 3.8 Extended Thinking) and, for the models that support it, a thinking-level step slider (Default, Low, Medium, High; Default sends no `thinking_level`). Gemini 3.8 Live hides the slider and never sends a level.
 
-`agora-agents` is temporarily a local `file:` dependency on an unpublished 2.19.0 build in `package.json`; switch it back to a published version before release.
-
 ## Primary Commands
 
 ```bash

@@ -1,16 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
   Agent,
-  Area,
   AgoraClient,
   GeminiLive,
   GeminiLiveDuplex,
   GeminiLiveModels,
   GeminiThinkingLevels,
+  V3ValidationError,
   type GeminiThinkingLevel,
 } from 'agora-agents';
 import { ClientStartRequest, AgentResponse } from '@/types/conversation';
-import { DEFAULT_AGENT_UID } from '@/lib/agora';
+import {
+  DEFAULT_AGENT_UID,
+  isChannelTooLong,
+  isUidTooLarge,
+  MAX_CHANNEL_BYTES,
+  MAX_RTC_UID,
+} from '@/lib/agora';
 import { AGENT_GREETING, AGENT_INSTRUCTIONS } from '@/lib/agent-persona';
 import {
   DEFAULT_MODEL,
@@ -36,11 +42,10 @@ const agentUid = String(DEFAULT_AGENT_UID);
 // models/gemini-3.8-live-extended-thinking are also accepted through the
 // request's `model` field. Duplex 1 uses the separate GeminiLiveDuplex vendor
 // (vendor gemini_duplex, Interactions URL, server VAD, all set by the SDK).
-// The other four follow the GA Gemini MLLM path: the SDK
-// sends the same body shape (advanced_features.enable_mllm, never mllm.enable,
-// which suppresses RTM message.metrics; default URL and voice, default audio
-// scenario) and picks the endpoint from the model name alone. The route never
-// sets a URL, voice, or header itself.
+// The other four use GeminiLive (vendor gemini; the SDK fills in the voice).
+// Every model starts as an ephemeral v3 session, and the SDK adds the
+// `agora-feature: gemini` header for the early access models (Duplex 1,
+// Gemini Live 1, gemini-4-live). The route never sets a URL, voice, or header.
 const SDK_MODELS = {
   [GEMINI_LIVE_1_MODEL]: GeminiLiveModels.Live1,
   [GEMINI_4_LIVE_MODEL]: GeminiLiveModels.Live4,
@@ -77,6 +82,18 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
+    if (isChannelTooLong(channel_name)) {
+      return NextResponse.json(
+        { error: `channel_name must not exceed ${MAX_CHANNEL_BYTES} bytes` },
+        { status: 400 },
+      );
+    }
+    if (isUidTooLarge(requester_id)) {
+      return NextResponse.json(
+        { error: `requester_id must not exceed ${MAX_RTC_UID}` },
+        { status: 400 },
+      );
+    }
     if (!isSupportedModel(selectedModel)) {
       return NextResponse.json(
         { error: `Unsupported model. Supported models: ${SUPPORTED_MODELS.join(', ')}` },
@@ -100,73 +117,63 @@ export async function POST(request: NextRequest) {
 
     // --- 2. Build and start the agent ---
 
-    // AgentSession detects the Gemini model and selects the
-    // correct endpoint automatically.
-    // area: change to Area.EU or Area.AP for European or Asia-Pacific deployments.
-    const client = new AgoraClient({
-      area: Area.US,
-      appId,
-      appCertificate,
-    });
+    // AgoraClient authenticates API calls to the Agora Conversational AI service
+    // at the global host, https://agents.api.agora.io.
+    const client = new AgoraClient({ appId, appCertificate });
 
-    // Pipeline: one Gemini Live MLLM (ASR + LLM + TTS).
-    // The request is the SDK's GA Gemini MLLM body plus RTM, the metrics and
-    // error parameters, the transcribe flags, a
-    // system prompt (`mllm.params.instructions`), a greeting
-    // (`mllm.greeting_message`), so the agent speaks first, and the optional
-    // thinking level (`mllm.params.thinking_level`, omitted when unset). The
-    // route adds no language code, VAD override, idle timeout, or failure
+    // Pipeline: one Gemini Live MLLM (ASR + LLM + TTS). The persona is
+    // agent-level in v3: `instructions` and `greeting` go to agent.instructions
+    // and agent.greeting, so the agent speaks first on every model. The
+    // optional thinking level goes to mllm.params.thinking_level (omitted when
+    // unset). The route adds no language code, VAD override or failure
     // message, so Gemini Live Duplex 1 (English only, server VAD only, no text
-    // input or history, prebuilt voices only) gets no setting it does not support. The persona goes on the vendor: agent-level `instructions`
-    // applies only to the cascading pipeline.
+    // input or history, prebuilt voices only) gets no setting it does not
+    // support. v3 always delivers transcripts, state, metrics and errors over
+    // RTM, so there are no parameters or advanced features to set.
     const agent = new Agent({
       client,
-      // Same as the original recipe: RTM carries transcripts (Agora toolkit),
-      // state, latency metrics, and errors to the browser.
-      parameters: {
-        data_channel: 'rtm',
-        enable_error_message: true, // emits AGENT_ERROR payloads
-        enable_metrics: true, // emits AGENT_METRICS latency payloads
-      },
-    })
-      .withAdvancedFeatures({ enable_rtm: true })
-      .withMllm(
-        selectedModel === GEMINI_LIVE_DUPLEX_1_MODEL
-          ? new GeminiLiveDuplex({
-              apiKey: requireEnv('GOOGLE_API_KEY'),
-              instructions: AGENT_INSTRUCTIONS,
-              greetingMessage: AGENT_GREETING,
-              ...(thinking_level !== undefined && { thinkingLevel: thinking_level }),
-            })
-          : new GeminiLive({
+      // Persona (see lib/agent-persona.ts).
+      instructions: AGENT_INSTRUCTIONS,
+      greeting: AGENT_GREETING,
+    }).withMllm(
+      selectedModel === GEMINI_LIVE_DUPLEX_1_MODEL
+        ? new GeminiLiveDuplex({
+            apiKey: requireEnv('GOOGLE_API_KEY'),
+            ...(thinking_level !== undefined && { thinkingLevel: thinking_level }),
+          })
+        : new GeminiLive({
             apiKey: requireEnv('GOOGLE_API_KEY'),
             model: SDK_MODELS[selectedModel],
-            // Persona (see lib/agent-persona.ts).
-            instructions: AGENT_INSTRUCTIONS,
-            greetingMessage: AGENT_GREETING,
             ...(thinking_level !== undefined && { thinkingLevel: thinking_level }),
             // MLLM has no ASR stage, so these flags are the only source of
             // transcript events for the browser transcript panel.
             transcribeAgent: true,
             transcribeUser: true,
           }),
-      );
+    );
 
     // remoteUids restricts the agent to only process audio from this user
     const session = agent.createSession({
       channel: channel_name,
       agentUid,
       remoteUids: [requester_id],
+      maxDuration: 3600, // hard stop after one hour (seconds)
+      audioScenario: 'chorus', // web client → ultra-low-latency chorus profile
     });
 
-    const agentId = await session.start();
+    // start() returns the session ID, which the stop route needs.
+    const sessionId = await session.start();
 
     return NextResponse.json({
-      agent_id: agentId,
+      agent_id: sessionId,
       create_ts: Math.floor(Date.now() / 1000),
-      state: 'RUNNING',
+      state: session.status,
     } as AgentResponse);
   } catch (error) {
+    // The SDK rejects invalid input before it sends a request.
+    if (error instanceof V3ValidationError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     console.error('Error starting conversation:', error);
     return NextResponse.json(
       {

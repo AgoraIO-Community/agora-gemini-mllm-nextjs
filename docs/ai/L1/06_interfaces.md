@@ -30,7 +30,7 @@ Body (`ClientStartRequest`):
 Success (`AgentResponse`):
 
 ```json
-{ "agent_id": "...", "create_ts": 1710000000, "state": "RUNNING" }
+{ "agent_id": "...", "create_ts": 1710000000, "state": "starting" }  // agent_id is the v3 session ID; state is the SDK session status
 ```
 
 `model` is optional and defaults to `models/gemini-live-duplex-1` (Gemini Live Duplex 1). It may also be `models/gemini-live-1`, `gemini-4-live`, `models/gemini-3.8-live` or `models/gemini-3.8-live-extended-thinking`; anything else returns `400`. `thinking_level` is rejected for `models/gemini-3.8-live`.
@@ -51,7 +51,7 @@ Responses:
 
 ## Event/Data Interfaces
 
-- RTM transcript, state, metrics, and error events consumed through the `AgoraVoiceAI` event emitter. The request sets `enable_metrics` and `enable_error_message`; metrics arrive only because the body enables MLLM with `advanced_features.enable_mllm` and has no `mllm.enable`.
+- RTM transcript, state, metrics, and error events consumed through the `AgoraVoiceAI` event emitter. v3 always delivers these over RTM; the request sets no `parameters` or `advanced_features`.
 - Raw RTM `message` event parsed as fallback for `message.error` and `message.sal_status` payloads.
 - `AGENT_METRICS` payloads displayed by `QuickstartPipelineMetrics`.
 
@@ -67,7 +67,7 @@ Optional and behavior-affecting:
 - `GOOGLE_API_KEY` (required for Gemini MLLM)
 
 The agent UID is a constant in the demo. The route sends the greeting
-(`mllm.greeting_message`) and system prompt (`mllm.params.instructions`) from `lib/agent-persona.ts`.
+(`agent.greeting`) and system prompt (`agent.instructions`) from `lib/agent-persona.ts`.
 The model and thinking level are selected in the pre-call UI. The client builds the `model` and `thinking_level` fields with `buildModelRequestFields` in `lib/gemini-live-models.ts`, which drops the level for `models/gemini-3.8-live`.
 
 ## Test Coverage for Interfaces

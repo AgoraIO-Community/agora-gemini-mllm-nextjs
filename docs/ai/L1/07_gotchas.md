@@ -23,8 +23,9 @@
 - `thinking_level` is sent only when selected; any value other than `low`, `medium`, or `high` returns `400`.
 - The route accepts `models/gemini-live-duplex-1` (default), `models/gemini-live-1`, `gemini-4-live`, `models/gemini-3.8-live` and `models/gemini-3.8-live-extended-thinking`; any other `model` returns `400`. `thinking_level` with `models/gemini-3.8-live` returns `400`.
 - The pre-call UI hides the thinking-level step slider for `models/gemini-3.8-live` and clears the level when the user switches to it. Send the request fields through `buildModelRequestFields`, not by hand, so plain 3.8 never carries a level.
-- Gemini Live Duplex 1 (`models/gemini-live-duplex-1`) is English (en-US) only, server VAD only, with no conversation history or text input and prebuilt voices only. It is built with `GeminiLiveDuplex` (vendor `gemini_duplex`), not `GeminiLive`; `new GeminiLive({ model: 'models/gemini-live-duplex-1' })` throws. The SDK always sends server VAD and the Interactions URL. The route sends no language, voice, Google Search, history or text-input setting for it. The greeting is sent for every model, including this one (not yet confirmed against a live Duplex 1 session). Do not add those settings for this model. Read the Live 1 and Duplex 1 IDs from the SDK constants (`GeminiLiveModels`, `GeminiLiveDuplexModels`).
-- Stop is a separate stateless request. The SDK client-level `stopAgent(agentId)` does not target the preview models' endpoint, so the stop route uses the SDK's `createPreviewRoute(client, [PreviewFeatures.Gemini])`. Do not hand-roll URLs or headers.
+- Gemini Live Duplex 1 (`models/gemini-live-duplex-1`) is English (en-US) only, server VAD only, with no conversation history or text input and prebuilt voices only. It is built with `GeminiLiveDuplex` (vendor `gemini_duplex`), not `GeminiLive`; `new GeminiLive({ model: 'models/gemini-live-duplex-1' })` throws. The SDK always sends server VAD and the Interactions URL. The route sends no language, voice, Google Search, history or text-input setting for it. The greeting (`agent.greeting`) is sent for every model, including this one. Do not add those settings for this model. Read the Live 1 and Duplex 1 IDs from the SDK constants (`GeminiLiveModels`, `GeminiLiveDuplexModels`).
+- Stop is a separate stateless request by session ID: `client.sessions.stop({ agentSessionId })` (v3 `sessions/{id}:stop`). It needs no feature header for any model. 404 `TaskNotFound` and 409 `TaskNotRunning`/`TaskConflict` count as already stopped. Do not hand-roll URLs or headers.
+- `agora-agents` 3.0.0 drops `thinking_level` for plain `models/gemini-3.8-live`; the route rejects one with a `400`.
 
 ## Frontend Lifecycle Pitfalls
 
@@ -41,7 +42,7 @@
 ## Fast Triage Checklist
 
 1. Run `agora project doctor --deep`.
-2. Verify token route still uses `buildTokenWithRtm`.
+2. Verify token route still uses `generateClientToken`.
 3. Check `uid="0"` remap path.
 4. Check `isReady` guard and hook ownership constraints.
 5. Inspect connection issues panel for RTM/SAL/agent error signals.

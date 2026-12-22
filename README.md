@@ -53,7 +53,7 @@ The pre-call screen has a model dropdown with five choices:
 | Gemini 3.8 Live | `models/gemini-3.8-live` | `GeminiLive` | Not supported | A thinking level returns 400. |
 | Gemini 3.8 Extended Thinking | `models/gemini-3.8-live-extended-thinking` | `GeminiLive` | Optional | |
 
-Gemini Live Duplex 1 and Gemini Live 1 need `agora-agents` 2.20.0 or later. The SDK also supports `gemini-4-live-translate` for speech translation; this demo is conversational and does not offer it.
+This recipe runs on the Agora Conversational AI **v3** platform (`https://agents.api.agora.io`) with `agora-agents` 3.0.0 or later. Every model starts as an ephemeral session, and the SDK adds `agora-feature: gemini` for Duplex 1, Live 1 and 4 Live. The v2 version is on the [`v2` branch](https://github.com/AgoraIO-Community/agora-gemini-mllm-nextjs/tree/v2). The SDK also supports `gemini-4-live-translate` for speech translation; this demo is conversational and does not offer it.
 
 The dropdown sends the choice in the `model` field of `/api/invite-agent`, and the call screen shows which model is running. The route reads the Gemini Live 1 and Live Duplex 1 IDs from the SDK constants (`GeminiLiveModels.Live1`, `GeminiLiveDuplexModels.LiveDuplex1`). Gemini Live Duplex 1 uses the SDK's separate `GeminiLiveDuplex` vendor (`gemini_duplex`) and the recipe sends none of the unsupported settings. The default is `DEFAULT_MODEL` in `lib/gemini-live-models.ts`.
 

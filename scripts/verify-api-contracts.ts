@@ -15,7 +15,8 @@ import {
   supportsThinkingLevel,
 } from '../lib/gemini-live-models';
 import { AGENT_GREETING, AGENT_INSTRUCTIONS } from '../lib/agent-persona';
-import { RtcTokenBuilder } from 'agora-token';
+import { AgoraClient, V3Error } from 'agora-agents';
+import { inflateSync } from 'node:zlib';
 import { NextRequest } from 'next/server';
 
 function assert(condition: unknown, message: string): asserts condition {
@@ -24,100 +25,101 @@ function assert(condition: unknown, message: string): asserts condition {
   }
 }
 
+// Read the service list from an AccessToken2 ("007") token: service type → account.
+// RTC = 1, RTM = 2, ConvoAI = 9. Client tokens must carry RTC and RTM only.
+function decodeTokenServices(token: string): Map<number, string> {
+  assert(token.startsWith('007'), 'token should be an AccessToken2 token');
+  const bytes = inflateSync(Buffer.from(token.slice(3), 'base64'));
+  let offset = 0;
+  const u16 = () => {
+    const n = bytes.readUInt16LE(offset);
+    offset += 2;
+    return n;
+  };
+  const str = () => {
+    const n = u16();
+    offset += n;
+    return bytes.subarray(offset - n, offset).toString();
+  };
+  str(); // signature
+  str(); // app ID
+  offset += 12; // issued, expiry, salt
+  const services = new Map<number, string>();
+  for (let count = u16(); count > 0; count--) {
+    const type = u16();
+    for (let privileges = u16(); privileges > 0; privileges--) offset += 6;
+    if (type === 1) str(); // channel
+    services.set(type, type === 1 || type === 2 ? str() : '');
+  }
+  return services;
+}
+
 function getJson(response: Response) {
   return response.json() as Promise<Record<string, unknown>>;
 }
 
 process.env.NEXT_PUBLIC_AGORA_APP_ID = '0123456789abcdef0123456789abcdef';
 process.env.NEXT_AGORA_APP_CERTIFICATE = 'fedcba9876543210fedcba9876543210';
+// Check the SDK's default host, not one set in the shell.
 process.env.GOOGLE_API_KEY = 'fake-google-key';
+delete process.env.AGORA_AGENTS_V3_BASE_URL;
+
 
 async function verifyGenerateAgoraTokenRoute() {
   const { GET: generateAgoraToken } =
     await import('../app/api/generate-agora-token/route');
-  const originalBuildTokenWithRtm = RtcTokenBuilder.buildTokenWithRtm;
-  let tokenBuilderArgs: unknown[] | null = null;
+  const request = new NextRequest(
+    'http://localhost:3000/api/generate-agora-token?uid=4321&channel=test-channel',
+  );
+  const response = await generateAgoraToken(request);
+  const body = await getJson(response);
 
-  RtcTokenBuilder.buildTokenWithRtm = ((...args: unknown[]) => {
-    tokenBuilderArgs = args;
-    return 'mock-rtc-rtm-token';
-  }) as typeof RtcTokenBuilder.buildTokenWithRtm;
-
-  try {
-    const request = new NextRequest(
-      'http://localhost:3000/api/generate-agora-token?uid=4321&channel=test-channel',
-    );
-    const response = await generateAgoraToken(request);
-    const body = await getJson(response);
-
-    assert(
-      response.status === 200,
-      'GET /api/generate-agora-token should return 200',
-    );
-    assert(
-      body.token === 'mock-rtc-rtm-token',
-      'GET /api/generate-agora-token should return the built token',
-    );
-    assert(
-      body.uid === '4321',
-      'GET /api/generate-agora-token should preserve the requested uid',
-    );
-    assert(
-      body.channel === 'test-channel',
-      'GET /api/generate-agora-token should preserve the requested channel',
-    );
-
-    assert(
-      Array.isArray(tokenBuilderArgs),
-      'GET /api/generate-agora-token should call buildTokenWithRtm',
-    );
-    assert(
-      tokenBuilderArgs?.[2] === 'test-channel',
-      'buildTokenWithRtm should use the requested channel',
-    );
-    assert(
-      tokenBuilderArgs?.[3] === '4321',
-      'buildTokenWithRtm should receive the requested uid as account string',
-    );
-  } finally {
-    RtcTokenBuilder.buildTokenWithRtm = originalBuildTokenWithRtm;
-  }
+  assert(
+    response.status === 200,
+    'GET /api/generate-agora-token should return 200',
+  );
+  assert(
+    body.uid === '4321',
+    'GET /api/generate-agora-token should preserve the requested uid',
+  );
+  assert(
+    body.channel === 'test-channel',
+    'GET /api/generate-agora-token should preserve the requested channel',
+  );
+  const services = decodeTokenServices(body.token as string);
+  assert(
+    JSON.stringify([...services.keys()].sort()) === JSON.stringify([1, 2]),
+    'GET /api/generate-agora-token should return an RTC + RTM token with no ConvoAI service',
+  );
+  assert(
+    services.get(1) === '4321' && services.get(2) === '4321',
+    'GET /api/generate-agora-token should sign RTC and RTM for the requested uid',
+  );
 }
 
 async function verifyGenerateAgoraTokenReplacesZeroUid() {
   const { GET: generateAgoraToken } =
     await import('../app/api/generate-agora-token/route');
-  const originalBuildTokenWithRtm = RtcTokenBuilder.buildTokenWithRtm;
-  let tokenBuilderArgs: unknown[] | null = null;
+  const request = new NextRequest(
+    'http://localhost:3000/api/generate-agora-token?uid=0&channel=test-channel',
+  );
+  const response = await generateAgoraToken(request);
+  const body = await getJson(response);
 
-  RtcTokenBuilder.buildTokenWithRtm = ((...args: unknown[]) => {
-    tokenBuilderArgs = args;
-    return 'mock-rtc-rtm-token';
-  }) as typeof RtcTokenBuilder.buildTokenWithRtm;
-
-  try {
-    const request = new NextRequest(
-      'http://localhost:3000/api/generate-agora-token?uid=0&channel=test-channel',
-    );
-    const response = await generateAgoraToken(request);
-    const body = await getJson(response);
-
-    assert(
-      response.status === 200,
-      'GET /api/generate-agora-token?uid=0 should return 200',
-    );
-    assert(
-      typeof body.uid === 'string' && body.uid !== '0',
-      'GET /api/generate-agora-token?uid=0 should generate an RTM-safe uid',
-    );
-    assert(
-      Array.isArray(tokenBuilderArgs) && tokenBuilderArgs[3] === body.uid,
-      'buildTokenWithRtm should mint the token for the generated uid',
-    );
-  } finally {
-    RtcTokenBuilder.buildTokenWithRtm = originalBuildTokenWithRtm;
-  }
+  assert(
+    response.status === 200,
+    'GET /api/generate-agora-token?uid=0 should return 200',
+  );
+  assert(
+    typeof body.uid === 'string' && body.uid !== '0',
+    'GET /api/generate-agora-token?uid=0 should generate an RTM-safe uid',
+  );
+  assert(
+    decodeTokenServices(body.token as string).get(2) === body.uid,
+    'GET /api/generate-agora-token should mint the token for the generated uid',
+  );
 }
+
 
 async function verifyInviteAgentValidation() {
   const { POST: inviteAgent } = await import('../app/api/invite-agent/route');
@@ -151,7 +153,7 @@ async function verifyInviteAgentValidation() {
     ...['', 'none', 'minimal', 'HIGH', 'max', 1, true, null].map((level) => ({ thinking_level: level })),
   ] as Array<Record<string, unknown>>) {
     const response = await inviteAgent(new NextRequest('http://localhost:3000/api/invite-agent', {
-      body: JSON.stringify({ requester_id: 'user-1', channel_name: 'test-channel', ...invalid }),
+      body: JSON.stringify({ requester_id: '4321', channel_name: 'test-channel', ...invalid }),
       method: 'POST',
     }));
     assert(response.status === 400, `POST /api/invite-agent should reject ${JSON.stringify(invalid)}`);
@@ -198,9 +200,6 @@ const EXPECTED_INSTRUCTIONS = [
   'If you do not know a specific fact about Agora, say so plainly and suggest checking docs.agora.io. Keep most replies to one or two sentences unless the user explicitly asks for more detail.',
 ].join('\n\n');
 
-const GA_BASE = 'https://api-us-west-1.agora.io/api/conversational-ai-agent';
-const PREVIEW_BASE = 'https://us-west-1-preview.ai.agora.io/api/conversational-ai-agent';
-
 function sortedKeys(value: unknown): string[] {
   return Object.keys((value ?? {}) as Record<string, unknown>).sort();
 }
@@ -212,21 +211,21 @@ function assertKeys(actual: unknown, expected: string[], label: string) {
   );
 }
 
+type CapturedStart = { url: string; feature: string | null; body: JoinJson };
+
 async function verifyInviteAgentSuccess() {
   const { POST: inviteAgent } = await import('../app/api/invite-agent/route');
   const originalFetch = globalThis.fetch;
-  let joinUrl = '';
-  let featureHeader = '';
-  let joinBody: JoinJson | null = null;
+  let starts: CapturedStart[] = [];
 
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    joinUrl = String(input);
-    featureHeader = new Headers(init?.headers).get('agora-feature') ?? '';
-    joinBody = JSON.parse(String(init?.body));
-    return new Response(JSON.stringify({ agent_id: 'mock-agent-id' }), {
-      status: 200,
-      headers: { 'content-type': 'application/json' },
+    const request = new Request(input, init);
+    starts.push({
+      url: request.url,
+      feature: request.headers.get('agora-feature'),
+      body: await request.json(),
     });
+    return Response.json({ agent_session_id: 'session-id', create_ts: 1, status: 'starting' });
   }) as typeof fetch;
 
   try {
@@ -244,114 +243,125 @@ async function verifyInviteAgentSuccess() {
       { body: { model: 'models/gemini-3.8-live-extended-thinking' }, model: 'models/gemini-3.8-live-extended-thinking' },
       { body: { model: 'models/gemini-3.8-live-extended-thinking', thinking_level: 'low' }, model: 'models/gemini-3.8-live-extended-thinking', thinkingLevel: 'low' },
     ] as Array<{ body: Record<string, unknown>; model: string; thinkingLevel?: string }>) {
-      joinBody = null;
-      joinUrl = '';
-      featureHeader = '';
+      starts = [];
       const response = await inviteAgent(new NextRequest('http://localhost:3000/api/invite-agent', {
-        body: JSON.stringify({ requester_id: 'user-4321', channel_name: 'test-channel', ...selection.body }),
+        body: JSON.stringify({ requester_id: '4321', channel_name: 'test-channel', ...selection.body }),
         method: 'POST',
       }));
       const body = await getJson(response);
       const label = `POST /api/invite-agent (${selection.model}${selection.thinkingLevel ? `, thinking_level=${selection.thinkingLevel}` : ''})`;
 
-      assert(response.status === 200, `${label} should return 200 on success`);
-      assert(body.agent_id === 'mock-agent-id', `${label} should return the started agent id`);
-      assert(body.state === 'RUNNING', `${label} should return RUNNING state`);
+      assert(response.status === 200, `${label} should return 200 on success (got ${response.status} ${JSON.stringify(body)})`);
+      assert(body.agent_id === 'session-id', `${label} should return the session id`);
+      assert(body.state === 'starting', `${label} should return the SDK session status`);
+      assert(starts.length === 1, `${label} should send one start request`);
+      const { url, feature, body: sent } = starts[0];
 
-      // Host and gate: the SDK routes by model name. the preview-host models (models/gemini-live-1, models/gemini-live-duplex-1, gemini-4-live) use the
-      // preview host with the gemini feature header; the 3.8 models use the
-      // GA host with no feature header. The route sets neither itself.
-      const isGa = selection.model.startsWith('models/gemini-3.8');
-      const expectedBase = isGa ? GA_BASE : PREVIEW_BASE;
-      assert(
-        joinUrl === `${expectedBase}/v2/projects/${process.env.NEXT_PUBLIC_AGORA_APP_ID}/join`,
-        `${label} should POST /join on the SDK-routed host (got ${joinUrl})`,
-      );
-      assert(!joinUrl.includes('partner.ai.agora.io') && !joinUrl.includes('/preview/api/'),
-        `${label} must not use the legacy preview host`);
-      assert(featureHeader === (isGa ? '' : 'gemini'),
-        `${label} should send agora-feature: ${isGa ? '(none)' : 'gemini'} (got ${featureHeader})`);
+      // Every model starts an ephemeral v3 session. The SDK adds the gemini
+      // feature header for the early access models; the 3.8 models need none.
+      assert(url === `https://agents.api.agora.io/v1/projects/${process.env.NEXT_PUBLIC_AGORA_APP_ID}/sessions/ephemeral`,
+        `${label} should start an ephemeral session (got ${url})`);
+      const isEap = !selection.model.startsWith('models/gemini-3.8');
+      assert(feature === (isEap ? 'gemini' : null),
+        `${label} should send agora-feature: ${isEap ? 'gemini' : '(none)'} (got ${feature})`);
 
-      assert(joinBody !== null, `${label} should send a /join body`);
-      const sent = joinBody as JoinJson;
-      // Top level: only name + properties.
-      assertKeys(sent, ['name', 'properties'], `${label} request body`);
-      const props = sent.properties;
-      // MLLM request: asr, llm, and tts must never appear, not even as null.
+      assertKeys(sent, ['agent', 'lifecycle', 'transport'], `${label} request body`);
+      const { agent, transport, lifecycle } = sent;
+      assert(transport.type === 'rtc' && transport.channel === 'test-channel' && transport.uid === '123456' &&
+        JSON.stringify(transport.subscribe_uids) === '["4321"]' && transport.audio_scenario === 'chorus' &&
+        typeof transport.token === 'string' && transport.token.length > 0,
+        `${label} unexpected RTC transport: ${JSON.stringify({ ...transport, token: undefined })}`);
+      assert(JSON.stringify(lifecycle) === '{"max_duration_ms":3600000}', `${label} unexpected lifecycle: ${JSON.stringify(lifecycle)}`);
+      // The persona is agent-level in v3, for every model including Duplex 1.
+      assert(agent.instructions === EXPECTED_INSTRUCTIONS, `${label} should send the shared prompt at agent.instructions`);
+      assert(agent.greeting?.mode === 'text' && agent.greeting?.text === EXPECTED_GREETING,
+        `${label} should send the shared greeting at agent.greeting`);
+      const pipeline = agent.pipeline;
+      assert(pipeline.mode === 'realtime', `${label} should use a realtime pipeline`);
       for (const stage of ['asr', 'llm', 'tts']) {
-        assert(!(stage in props), `${label} must not send properties.${stage}`);
+        assert(!(stage in pipeline), `${label} must not send pipeline.${stage}`);
       }
-      // Required keys plus RTM, transcribe, and metrics/error keys (same as the original recipe).
-      assertKeys(
-        props,
-        ['advanced_features', 'agent_rtc_uid', 'channel', 'mllm', 'parameters', 'remote_rtc_uids', 'token'],
-        `${label} properties`,
-      );
-      assert(props.channel === 'test-channel', `${label} should pass the requested channel`);
-      assert(props.agent_rtc_uid === '123456', `${label} should use the hardcoded agent UID`);
-      assert(JSON.stringify(props.remote_rtc_uids) === JSON.stringify(['user-4321']),
-        `${label} should scope the session to the requesting user`);
-      assert(typeof props.token === 'string' && props.token.length > 0, `${label} should send a token`);
-      // The model sends the GA Gemini MLLM body: MLLM is enabled with
-      // advanced_features.enable_mllm, never mllm.enable. With mllm.enable in the
-      // body (alone or alongside enable_mllm) RTM message.metrics never arrive.
-      assertKeys(props.advanced_features, ['enable_mllm', 'enable_rtm'], `${label} advanced_features`);
-      assert(
-        props.advanced_features.enable_mllm === true && props.advanced_features.enable_rtm === true,
-        `${label} advanced_features should be exactly { enable_mllm: true, enable_rtm: true } (no enable_tools)`,
-      );
-      assertKeys(
-        props.parameters,
-        ['audio_scenario', 'data_channel', 'enable_error_message', 'enable_metrics'],
-        `${label} parameters`,
-      );
-      assert(props.parameters.data_channel === 'rtm' && props.parameters.enable_metrics === true
-        && props.parameters.enable_error_message === true && props.parameters.audio_scenario === 'default',
-        `${label} parameters should be { data_channel: "rtm", enable_metrics: true, enable_error_message: true, audio_scenario: "default" (SDK default) }`);
-
-      const mllm = props.mllm;
-      const isDuplex = selection.model === 'models/gemini-live-duplex-1';
-      // Every supported model carries the persona.
-      assert(!('enable' in mllm), `${label} must not send mllm.enable (it suppresses RTM message.metrics)`);
-      assert(mllm.api_key === 'fake-google-key', `${label} should send the Google key at mllm.api_key`);
-      assert(mllm.params.model === selection.model, `${label} should send the selected model`);
-      assert(mllm.greeting_message === EXPECTED_GREETING,
-        `${label} should send the shared greeting at mllm.greeting_message (every model, including Duplex 1)`);
-      if (isDuplex) {
-        // Gemini Live Duplex 1 uses the gemini_duplex vendor: Interactions URL,
-        // server VAD always sent. English only, prebuilt voices only, no history
-        // or text input, so the recipe sets no voice, language, or Google Search.
-        assertKeys(mllm, ['api_key', 'greeting_message', 'params', 'turn_detection', 'url', 'vendor'], `${label} mllm`);
+      const mllm = pipeline.mllm;
+      assert(mllm.model === selection.model, `${label} should send the selected model`);
+      assert(JSON.stringify(mllm.credential) === '{"mode":"byok","fields":{"api_key":"fake-google-key"}}',
+        `${label} should send the Google key as a BYOK credential`);
+      const params = mllm.params ?? {};
+      if (selection.model === 'models/gemini-live-duplex-1') {
+        // Gemini Live Duplex 1: vendor gemini_duplex, Interactions URL, server
+        // VAD. English only, prebuilt voices only, no history or text input, so
+        // the recipe sets no voice, language, or Google Search.
         assert(mllm.vendor === 'gemini_duplex', `${label} mllm.vendor should be gemini_duplex`);
         assert(mllm.url === 'wss://generativelanguage.googleapis.com/v1beta/interactions/live',
           `${label} should use the Interactions URL`);
-        assert(mllm.turn_detection?.mode === 'server_vad' && Object.keys(mllm.turn_detection).length === 1,
-          `${label} should send turn_detection { mode: "server_vad" } only`);
-        assertKeys(mllm.params, ['instructions', 'model', ...(selection.thinkingLevel ? ['thinking_level'] : [])], `${label} mllm.params`);
+        assert(JSON.stringify(pipeline.turn_detection) === '{"type":"server_vad"}',
+          `${label} should send turn_detection { type: "server_vad" }`);
+        assertKeys(params, selection.thinkingLevel ? ['thinking_level'] : [], `${label} mllm.params`);
       } else {
-        assertKeys(mllm, ['api_key', 'greeting_message', 'params', 'url', 'vendor'], `${label} mllm`);
         assert(mllm.vendor === 'gemini', `${label} mllm.vendor should be gemini`);
-        assert(mllm.url === 'https://generativelanguage.googleapis.com', `${label} should use the SDK default Gemini URL`);
-        assertKeys(mllm.params, [
-          'instructions', 'model', 'transcribe_agent', 'transcribe_user', 'voice',
+        assert(!('turn_detection' in pipeline), `${label} must not send turn_detection`);
+        assertKeys(params, [
+          'transcribe_agent', 'transcribe_user', 'voice',
           // Omitted when unset so the model uses its default.
           ...(selection.thinkingLevel ? ['thinking_level'] : []),
         ], `${label} mllm.params`);
-        assert(mllm.params.voice === 'Puck', `${label} should use the SDK default Gemini voice`);
-        assert(mllm.params.transcribe_agent === true && mllm.params.transcribe_user === true,
+        assert(params.voice === 'Puck', `${label} should use the SDK default Gemini voice`);
+        assert(params.transcribe_agent === true && params.transcribe_user === true,
           `${label} should keep the transcribe flags that feed the transcript panel`);
-        assert(!('turn_detection' in mllm), `${label} must not send turn_detection`);
       }
-      for (const key of ['input_modalities', 'output_modalities', 'language_codes', 'language', 'google_search', 'failure_message']) {
-        assert(!(key in mllm) && !(key in mllm.params), `${label} must not send ${key}`);
+      assert(params.thinking_level === selection.thinkingLevel, `${label} should send thinking_level only when selected`);
+      // v2-only fields must not reach the v3 API.
+      const raw = JSON.stringify(sent);
+      for (const field of ['enable_rtm', 'enable_mllm', 'data_channel', 'enable_metrics', 'enable_error_message',
+        'enable_string_uid', 'expires_in', 'properties', 'greeting_message']) {
+        assert(!raw.includes(`"${field}"`), `${label} unexpected v2 field ${field}`);
       }
-      assert(mllm.params.instructions === EXPECTED_INSTRUCTIONS,
-        `${label} should send the shared system prompt at mllm.params.instructions`);
-      assert(mllm.params.thinking_level === selection.thinkingLevel,
-        `${label} should send thinking_level only when selected`);
+      assert(!('api_key' in mllm) && !('greeting_message' in mllm) && !('instructions' in params),
+        `${label} must not send v2 mllm.api_key, greeting_message or params.instructions`);
       assert(AGENT_GREETING === EXPECTED_GREETING && AGENT_INSTRUCTIONS === EXPECTED_INSTRUCTIONS,
         'lib/agent-persona.ts should keep the persona text shared with the Go and Python recipes');
     }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+
+async function verifyRtcLimits() {
+  const { POST: inviteAgent } = await import('../app/api/invite-agent/route');
+  const { GET: generateAgoraToken } =
+    await import('../app/api/generate-agora-token/route');
+  const maxChannel = 'é'.repeat(32); // 64 UTF-8 bytes
+  const originalFetch = globalThis.fetch;
+  let requests = 0;
+  globalThis.fetch = async () => {
+    requests++;
+    return Response.json({ agent_session_id: 'session-id', create_ts: 1, status: 'starting' });
+  };
+  const invite = (channel_name: string, requester_id: string | number) =>
+    inviteAgent(new NextRequest('http://localhost/api/invite-agent', {
+      body: JSON.stringify({ channel_name, requester_id }),
+      method: 'POST',
+    }));
+  const token = (channel: string, uid: string) =>
+    generateAgoraToken(new NextRequest(
+      `http://localhost/api/generate-agora-token?${new URLSearchParams({ channel, uid })}`,
+    ));
+  try {
+    for (const [name, response, message] of [
+      ['invite channel', await invite(`${maxChannel}x`, '4321'), '64 bytes'],
+      ['invite uid', await invite('test-channel', '2147483648'), '2147483647'],
+      ['invite numeric uid', await invite('test-channel', 2147483648), '2147483647'],
+      // The SDK rejects this one: the agent joins with an integer UID.
+      ['invite uid type', await invite('test-channel', 'user-a'), 'UID type'],
+      ['token channel', await token(`${maxChannel}x`, '4321'), '64 bytes'],
+      ['token uid', await token('test-channel', '2147483648'), '2147483647'],
+    ] as const) {
+      const body = await getJson(response);
+      assert(response.status === 400 && String(body.error).includes(message),
+        `${name} over the limit should return 400 with the reason`);
+    }
+    assert(requests === 0, 'Invalid RTC input must not reach the API');
+    assert((await token(maxChannel, '2147483647')).status === 200, 'Accept a token at both limits');
+    assert((await invite(maxChannel, '2147483647')).status === 200, 'Accept an invite at both limits');
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -380,90 +390,153 @@ async function verifyStopConversationValidation() {
   );
 }
 
+type SessionsApi = AgoraClient['sessions'];
+
+async function withMockedSessionStop(
+  stop: (request: { agentSessionId: string }) => Promise<unknown>,
+  run: () => Promise<void>,
+) {
+  const sessionsPrototype = Object.getPrototypeOf(
+    new AgoraClient({ appId: 'x', appCertificate: 'y' }).sessions,
+  ) as SessionsApi;
+  const originalStop = sessionsPrototype.stop;
+  sessionsPrototype.stop = stop as SessionsApi['stop'];
+  try {
+    await run();
+  } finally {
+    sessionsPrototype.stop = originalStop;
+  }
+}
+
+function stopRequest(agentId: string) {
+  return new NextRequest('http://localhost:3000/api/stop-conversation', {
+    body: JSON.stringify({ agent_id: agentId }),
+    method: 'POST',
+  });
+}
+
 async function verifyStopConversationSuccess() {
   const { POST: stopConversation } =
     await import('../app/api/stop-conversation/route');
-  const originalFetch = globalThis.fetch;
-  let stopUrl = '';
-  let featureHeader = '';
-  let authorization = '';
-  globalThis.fetch = async (input, init) => {
-    stopUrl = String(input);
-    const headers = new Headers(init?.headers);
-    featureHeader = headers.get('agora-feature') ?? '';
-    authorization = headers.get('Authorization') ?? '';
-    return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
-  };
+  let stoppedSessionId: string | null = null;
 
+  await withMockedSessionStop(
+    async ({ agentSessionId }) => {
+      stoppedSessionId = agentSessionId;
+      return {};
+    },
+    async () => {
+      const response = await stopConversation(stopRequest('mock-session-id'));
+      const body = await getJson(response);
+
+      assert(
+        response.status === 200,
+        'POST /api/stop-conversation should return 200 on success',
+      );
+      assert(
+        body.success === true,
+        'POST /api/stop-conversation should return success',
+      );
+      assert(
+        stoppedSessionId === 'mock-session-id',
+        'POST /api/stop-conversation should stop the requested session id',
+      );
+    },
+  );
+}
+
+async function verifyStopConversationAlreadyStopped() {
+  const { POST: stopConversation } =
+    await import('../app/api/stop-conversation/route');
+  const notRunning = new V3Error(
+    409,
+    { reason: 'TaskNotRunning' },
+    { headers: new Headers() } as unknown as ConstructorParameters<
+      typeof V3Error
+    >[2],
+  );
+
+  await withMockedSessionStop(
+    async () => {
+      throw notRunning;
+    },
+    async () => {
+      const response = await stopConversation(stopRequest('mock-session-id'));
+      const body = await getJson(response);
+
+      assert(
+        response.status === 200 && body.state === 'already-stopping',
+        'POST /api/stop-conversation should treat a stopped session as success',
+      );
+    },
+  );
+}
+
+async function verifyStopConversationFailure() {
+  const { POST: stopConversation } =
+    await import('../app/api/stop-conversation/route');
+  const originalConsoleError = console.error;
+  console.error = () => {};
   try {
-    const request = new NextRequest(
-      'http://localhost:3000/api/stop-conversation',
-      {
-        body: JSON.stringify({ agent_id: 'mock-agent-id' }),
-        method: 'POST',
-      },
-    );
-    const response = await stopConversation(request);
-    const body = await getJson(response);
+    for (const [status, reason] of [
+      [500, 'InternalError'],
+      [404, 'ProjectNotFound'],
+      [409, 'IdempotencyKeyConflict'],
+    ] as const) {
+      await withMockedSessionStop(
+        async () => {
+          throw new V3Error(
+            status,
+            { reason, detail: 'stop failed' },
+            { headers: new Headers() } as unknown as ConstructorParameters<
+              typeof V3Error
+            >[2],
+          );
+        },
+        async () => {
+          const response = await stopConversation(
+            stopRequest('mock-session-id'),
+          );
+          const body = await getJson(response);
 
-    assert(
-      response.status === 200,
-      'POST /api/stop-conversation should return 200 on success',
-    );
-    assert(
-      body.success === true,
-      'POST /api/stop-conversation should return success',
-    );
-    assert(
-      stopUrl.startsWith(`${PREVIEW_BASE}/v2/projects/`) &&
-        !stopUrl.includes('/preview/api/') &&
-        stopUrl.endsWith('/agents/mock-agent-id/leave'),
-      'POST /api/stop-conversation should use the new preview host for the requested agent',
-    );
-    assert(
-      featureHeader === 'gemini',
-      'POST /api/stop-conversation should send the Gemini feature header',
-    );
-    assert(
-      authorization.startsWith('agora token='),
-      'POST /api/stop-conversation should authenticate with Token007',
-    );
+          assert(
+            response.status === 500 &&
+              typeof body.error === 'string' &&
+              body.error.length > 0 &&
+              body.success === undefined,
+            `POST /api/stop-conversation should report a ${status} ${reason} stop failure`,
+          );
+        },
+      );
+    }
   } finally {
-    globalThis.fetch = originalFetch;
+    console.error = originalConsoleError;
   }
 }
 
-async function verifyStopConversationFallsBackForStandardEndpoint() {
+
+// Stop by session ID needs no feature header: POST /sessions/{id}:stop.
+async function verifyStopConversationWire() {
   const { POST: stopConversation } =
     await import('../app/api/stop-conversation/route');
   const originalFetch = globalThis.fetch;
-  const urls: string[] = [];
-  globalThis.fetch = async (input) => {
-    const url = String(input);
-    urls.push(url);
-    // The preview host does not know this agent (started on a 3.8 model).
-    if (url.startsWith(PREVIEW_BASE)) {
-      return new Response('{"reason":"NotFound"}', { status: 404, headers: { 'content-type': 'application/json' } });
-    }
-    return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+  const calls: { method: string; url: string }[] = [];
+  globalThis.fetch = async (input, init) => {
+    const request = new Request(input, init);
+    calls.push({ method: request.method, url: request.url });
+    return Response.json({ agent_session_id: 'mock-session-id', status: 'stopping', create_ts: 1 });
   };
   try {
-    const response = await stopConversation(new NextRequest('http://localhost:3000/api/stop-conversation', {
-      body: JSON.stringify({ agent_id: 'ga-agent-id' }),
-      method: 'POST',
-    }));
-    const body = await getJson(response);
-    assert(response.status === 200 && body.success === true && body.state === undefined,
-      'stop should succeed through the standard endpoint when the preview host returns 404');
-    assert(urls.length === 2 && urls[1] === `${GA_BASE}/v2/projects/${process.env.NEXT_PUBLIC_AGORA_APP_ID}/agents/ga-agent-id/leave`,
-      `stop should fall back to the standard endpoint (got ${urls.join(', ')})`);
+    const response = await stopConversation(stopRequest('mock-session-id'));
+    assert(response.status === 200, 'POST /api/stop-conversation should return 200');
+    assert(calls.length === 1 && calls[0].method === 'POST' && calls[0].url ===
+      `https://agents.api.agora.io/v1/projects/${process.env.NEXT_PUBLIC_AGORA_APP_ID}/sessions/mock-session-id:stop`,
+      `stop should call the v3 session stop route (got ${JSON.stringify(calls)})`);
   } finally {
     globalThis.fetch = originalFetch;
   }
 }
 
-// The pre-call UI builds the invite body's model fields with
-// buildModelRequestFields. Check what the client sends for each model.
 function verifyClientModelRequests() {
   assert(
     JSON.stringify(MODEL_OPTIONS.map((option) => option.id)) === JSON.stringify(SUPPORTED_MODELS),
@@ -517,9 +590,12 @@ async function main() {
   verifyClientModelRequests();
   await verifyInviteAgentValidation();
   await verifyInviteAgentSuccess();
+  await verifyRtcLimits();
   await verifyStopConversationValidation();
   await verifyStopConversationSuccess();
-  await verifyStopConversationFallsBackForStandardEndpoint();
+  await verifyStopConversationAlreadyStopped();
+  await verifyStopConversationFailure();
+  await verifyStopConversationWire();
 
   console.log('API contract checks passed');
 }

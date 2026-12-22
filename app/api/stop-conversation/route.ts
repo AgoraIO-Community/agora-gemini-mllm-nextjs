@@ -1,25 +1,16 @@
 import { NextResponse } from 'next/server';
-import { AgoraClient, Area, createPreviewRoute, generateConvoAIToken, PreviewFeatures } from 'agora-agents';
+import { AgoraClient, V3Error } from 'agora-agents';
 import { StopConversationRequest } from '@/types/conversation';
 
-function isAgentAlreadyStoppingOrStopped(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false;
-
-  const maybeErr = error as {
-    statusCode?: number;
-    body?: { detail?: string; reason?: string };
-    message?: string;
-  };
-
-  const statusCode = maybeErr.statusCode;
-  const reason = maybeErr.body?.reason?.toLowerCase();
-  const detail = maybeErr.body?.detail?.toLowerCase() ?? maybeErr.message?.toLowerCase() ?? '';
-
-  if (statusCode === 404) return true;
-  if (reason === 'invalidrequest' && detail.includes('already in the process of shutting down')) {
-    return true;
-  }
-  return false;
+function isSessionAlreadyStoppingOrStopped(error: unknown): boolean {
+  if (!(error instanceof V3Error)) return false;
+  // 404 TaskNotFound: the session is gone. Any other 404 (for example an unknown project) is a real failure.
+  if (error.statusCode === 404) return !error.reason || error.reason === 'TaskNotFound';
+  // 409 TaskNotRunning / TaskConflict: the session already stopped or is stopping.
+  return (
+    error.statusCode === 409 &&
+    (error.reason === 'TaskNotRunning' || error.reason === 'TaskConflict')
+  );
 }
 
 export async function POST(request: Request) {
@@ -42,34 +33,14 @@ export async function POST(request: Request) {
       );
     }
 
-    // A stateless stop must reach the same endpoint the agent was started on;
-    // the SDK's createPreviewRoute supplies the host and header for the preview models (Gemini Live 1, Gemini Live Duplex 1 and Gemini 4 Live), and the standard client covers the 3.8 models.
-    const client = new AgoraClient({
-      area: Area.US,
-      appId,
-      appCertificate,
-    });
-    const route = createPreviewRoute(client, [PreviewFeatures.Gemini]);
-    const token = generateConvoAIToken({
-      appId,
-      appCertificate,
-      channelName: 'stop',
-      uid: 0,
-    });
-    const stopRequest = { appid: appId, agentId: agent_id };
-    const stopOptions = { headers: { Authorization: `agora token=${token}` } };
+    const client = new AgoraClient({ appId, appCertificate });
     try {
-      try {
-        await route.agents.stop(stopRequest, stopOptions);
-      } catch (error) {
-        // The stop request carries only the agent ID, not the model. An agent
-        // started on a models/gemini-3.8-live* model lives on the standard
-        // endpoint, so a 404 here means "try the standard client".
-        if ((error as { statusCode?: number } | null)?.statusCode !== 404) throw error;
-        await client.agents.stop(stopRequest, stopOptions);
-      }
+      // agent_id carries the session ID returned by /api/invite-agent. Early
+      // access sessions need no agora-feature header after start, so this is
+      // the same POST /sessions/{id}:stop as for any session.
+      await client.sessions.stop({ agentSessionId: agent_id });
     } catch (error) {
-      if (isAgentAlreadyStoppingOrStopped(error)) {
+      if (isSessionAlreadyStoppingOrStopped(error)) {
         // Treat stop as idempotent: agent is already exiting (or gone).
         return NextResponse.json({ success: true, state: 'already-stopping' });
       }
